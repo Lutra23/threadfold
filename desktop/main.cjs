@@ -57,9 +57,13 @@ async function openWindow(root) {
   const { modelGrants } = await import('./model-grants.mjs');
   const grants = modelGrants();
   const pool = topicSessions(root, registry, topics, link.notify, undefined, grants.executeForTopic);
-  wc.on('did-start-loading', grants.clear);
-  wc.on('render-process-gone', grants.clear);
-  win.once('closed', grants.clear);
+  const { modelAccess } = await import('./model-access.mjs');
+  const { openProfileStore } = await import('../runtime/profile-store.mjs');
+  const settingsDir = join(root, 'model-settings');
+  await require('node:fs/promises').mkdir(settingsDir, { recursive: true, mode: 0o700 });
+  const store = await openProfileStore(settingsDir);
+  const access = modelAccess({ win, dialog, store, topics, grants });
+  require('./model-window.cjs').installModelWindow({ win, url, topics, grants, store, access });
   let draining = false;
   win.on('closed', link.dispose);
   win.on('closed', previewBridge(ipcMain, win, url, dialog));

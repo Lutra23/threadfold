@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>话题模型设置</title>
+<style>body{color-scheme:light dark;background:Canvas;color:CanvasText;font:14px system-ui;margin:24px}label{display:block;margin:10px 0}input{box-sizing:border-box;width:100%;padding:6px}button{padding:8px 14px}</style>
+<h2>授权当前空话题</h2><p>后续对话将发送给指定服务。密钥只在本次运行中使用，重启后恢复离线。</p>
+<form autocomplete="off">
+<label>服务地址<input required type="url" name="baseUrl" placeholder="https://example.org/v1"></label>
+<label>模型 ID<input required name="modelId"></label>
+<label>上下文窗口<input required type="number" name="contextWindow" value="8192"></label>
+<label>最大输出<input required type="number" name="maxTokens" value="1024"></label>
+<label>温度<input required type="number" step="any" name="temperature" value="0.7"></label>
+<label>API Key<input required type="password" name="key" autocomplete="off"></label>
+<button disabled>确认授权</button><span role="status"></span></form>
+<script src="model-form.js"></script></html>

@@ -1,5 +1,10 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('foldModel', {
+  status: scope => ipcRenderer.invoke('fold:model', 'status', scope),
+  open: scope => ipcRenderer.invoke('fold:model', 'open', scope),
+  revoke: scope => ipcRenderer.invoke('fold:model', 'revoke', scope),
+});
 const invoke = (scope, op, data) => ipcRenderer.invoke('fold:command', { v: 1, scope, op, ...data });
 contextBridge.exposeInMainWorld('fold', {
   snapshot: (scope, revision = -1) => invoke(scope, 'snapshot', { revision }),

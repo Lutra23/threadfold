@@ -39,6 +39,29 @@ export function mountShell({ agents, topics }, directory) {
   const retry = get('retry');
   const status = get('status');
   const log = get('chatMessages');
+  const model = get('modelAccess');
+  let scope, epoch = 0, online = false;
+  function selectModel(next) {
+    epoch++;
+    scope = next;
+    model.hidden = !next || !window.foldModel;
+    model.disabled = true;
+    model.textContent = '检查模型…';
+  }
+  async function updateModel(op) {
+    const token = ++epoch;
+    model.disabled = true;
+    let result;
+    try { result = await window.foldModel[op](scope); } catch { /* show retry */ }
+    if (signal.aborted || token !== epoch) return;
+    const unknown = typeof result?.enabled !== 'boolean';
+    online = result?.enabled === true;
+    model.dataset.unknown = String(unknown);
+    model.textContent = result?.error === 'NEW_TOPIC_REQUIRED' ? '请新建空话题联网' :
+      unknown ? '重查模型状态' : online ? '联网 · 撤权' : '离线 · 模型设置';
+    model.disabled = false;
+  }
+  model.addEventListener('click', () => updateModel(model.dataset.unknown === 'true' ? 'status' : online ? 'revoke' : 'open'), { signal });
   const messages = mountMessages(log);
   bindNavigation(signal);
   const agentList = get('agentList');
@@ -58,6 +81,7 @@ export function mountShell({ agents, topics }, directory) {
     if (status.textContent !== label) status.textContent = label;
     if (status.dataset.phase !== phase) {
       status.dataset.phase = phase;
+      if (scope && window.foldModel && phase !== 'loading') updateModel('status');
       stop.hidden = phase !== 'running';
       retry.hidden = phase !== 'unsaved';
       submit.hidden = !stop.hidden || !retry.hidden;
@@ -112,6 +136,7 @@ export function mountShell({ agents, topics }, directory) {
     input.disabled = false;
     selected.set(item.agentId, item.scope);
     preview?.(item.scope);
+    selectModel(item.scope);
     sender.select(item.scope);
   }
   function addTopic(item) {
@@ -139,6 +164,7 @@ export function mountShell({ agents, topics }, directory) {
       get('renameTopic').disabled = input.disabled = true;
       get('topicName').textContent = '尚无话题';
       preview?.(null);
+      selectModel(null);
       sender.select(null);
       return;
     }
