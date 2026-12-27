@@ -115,3 +115,19 @@ test('alias links retain supplied keys and exclude a different total export', as
   assert.deepEqual((await lookup('other.js')).calls, []);
   assert.equal((await lookup('../total.js')).status, 'NOT_AVAILABLE');
 });
+
+test('one query distinguishes same-name exports and tracks one turn', async () => {
+  const demo = openDemo('alpha');
+  const reader = demo.readers.find(t => t.name === 'forge_query');
+  const ask = args => reader.read(args, AbortSignal.timeout(1000));
+  const args = { terms: ['price', 'quantity'], symbol: 'total' };
+  const {hits, matches} = JSON.parse(await ask(args));
+  assert.equal(hits.filter(h => h.path === 'cart.js').length, 1);
+  assert.deepEqual(matches.map(m => [m.definition.path, m.calls.map(c => c.alias)]), [['total.js',['compute']],['other.js',[]]]);
+  await assert.rejects(ask({...args, code:'return 1'}), /INVALID/);
+  assert.equal(demo.state().remaining, 15);
+  assert.equal(demo.state().lastTool, 'forge_query');
+  assert.equal(openDemo('beta').state().remaining, 16);
+  demo.revoke();
+  assert.equal(demo.state().remaining, 0);
+});
