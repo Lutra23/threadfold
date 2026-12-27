@@ -1,0 +1,75 @@
+import { bindReaders } from '../runtime/run-tools.mjs';
+import { pathToFileURL } from 'node:url';
+
+// Synthetic snapshot only. Never evaluate source or resolve host paths.
+const files = new Map([
+  ['total.js', 'export function total({ price, count }) {\n  return price * count;\n}'],
+  ['cart.js', "import { total } from './total.js';\nexport function checkout(item) {\n  return total({ price: item.price, quantity: item.count });\n}"],
+  ['example.js', "import { checkout } from './cart.js';\nconsole.log(checkout({ price: 12, count: 2 })); // expected 24"]
+]);
+const manual = 'Use forge_query with 1–4 literal terms to compare matching lines across files. Shared matches appear once. Check caller keys against destructured parameters. Text matches are not proven call sites.';
+const string = { type: 'string', minLength: 1, maxLength: 64 };
+const valid = t => typeof t === 'string' && t.trim() && t.length <= 64;
+const schema = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+
+function query(terms) {
+  if (!Array.isArray(terms) || !terms.length || terms.length > 4 || !terms.every(valid)) throw Error('INVALID');
+  const hits = [];
+  for (const [path, source] of files) {
+    source.split('\n').forEach((text, i) => {
+      if (terms.some(t => text.includes(t))) hits.push({ path, line: i + 1, text });
+    });
+  }
+  return { hits, status: hits.length ? 'OK' : 'NO_MATCH' };
+}
+
+// One instance per turn. Host binds topic; the model cannot supply one.
+export function openDemo(topic) {
+  if (!valid(topic)) throw Error('INVALID_TOPIC');
+  const shown = new Set();
+  const events = [];
+  let active = true, learned = false;
+  function record(tool, result) {
+    const hints = [];
+    function once(id, text) {
+      if (!shown.has(id)) { shown.add(id); hints.push(text); }
+    }
+    if (tool === 'ability_read') learned = true;
+    if (!learned) once('discover', 'For combined queries see ability_read(name=forge).');
+    if (result.status === 'NO_MATCH') once('miss', 'Try a shorter literal identifier, not a regex.');
+    if (events.length === 13) once('budget', '14 calls used. Summarize the available evidence soon.');
+    events.push({ tool, status: result.status, hints });
+    return JSON.stringify(hints.length ? { ...result, hints } : result);
+  }
+  function reader(name, description, fields, run) {
+    return { name, description, parameters: schema(fields), async read(args, signal) {
+      signal.throwIfAborted();
+      if (!active) throw Error('REVOKED');
+      if (events.length >= 16) throw Error('BUDGET');
+      if (!args || Object.keys(args).length !== Object.keys(fields).length || !Object.keys(fields).every(k => Object.hasOwn(args, k))) throw Error('INVALID');
+      return record(name, run(args));
+    } };
+  }
+  const readers = [
+    reader('forge_files', 'List synthetic project files.', {}, () => ({ status: 'OK', files: [...files.keys()] })),
+    reader('forge_read', 'Read one snapshot file.', { path: string }, ({path}) => files.has(path) ? { status: 'OK', source: files.get(path) } : { status: 'NOT_AVAILABLE' }),
+    reader('forge_search', 'Find literal text.', { text: string }, ({text}) => query([text])),
+    reader('forge_query', 'Union and deduplicate literal matches with source locations.', { terms: { type: 'array', minItems: 1, maxItems: 4, items: string } }, ({terms}) => query(terms)),
+    reader('ability_read', 'Read the Forge investigation guide.', { name: { type: 'string', enum: ['forge'] } }, ({name}) => {
+      if (name !== 'forge') throw Error('INVALID');
+      return { status: 'OK', manual };
+    })
+  ];
+  return { readers, revoke() { active = false; }, state: () => ({ topic, project: 'cart-demo', active, events: structuredClone(events) }) };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const demo = openDemo('demo');
+  const tools = bindReaders(demo.readers, { config: {baseUrl:'http://127.0.0.1'}, authorize() {} });
+  for (const [name,args] of [['forge_search',{text:'total('}],['ability_read',{name:'forge'}],['forge_query',{terms:['total','price','count']}]]) {
+    const result = await tools.find(t => t.name === name).execute(name,args,new AbortController().signal);
+    console.log(name, JSON.parse(result.content[0].text));
+  }
+  demo.revoke();
+  console.log(demo.state());
+}
