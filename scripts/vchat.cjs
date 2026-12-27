@@ -61,7 +61,7 @@ async function previewDirectory(api, reopened) {
     if (renamed.scope !== draft.scope) throw new Error('改名改变话题身份');
   }
   const list = await api.list();
-  if (list.agents.length !== 2 || list.topics.length !== 3 || list.topics[1].name !== '创作手记' ||
+  if (list.agents.length !== (reopened ? 3 : 2) || list.topics.length !== (reopened ? 4 : 3) || list.topics[1].name !== '创作手记' ||
       list.topics[0].name !== list.topics[2].name || list.topics[0].scope === list.topics[2].scope) {
     throw new Error('目录数据不一致');
   }
@@ -118,7 +118,7 @@ async function open(root, isolated, reopened) {
     `);
     await wc.executeJavaScript(`import('./shell.mjs').then(async m => {
       const list = await (${previewDirectory})(window.directory, ${reopened});
-      m.mountShell(list);
+      m.mountShell(list, window.directory);
       return true;
     })`);
     if (!checking || shots) win.show();
@@ -175,7 +175,7 @@ async function checkPage(wc, reopened) {
 
   assert(await js(() => typeof require === 'undefined' && typeof process === 'undefined'));
   assert.equal(await js(async () => (await window.fold.snapshot('../other')).error), 'INVALID');
-  await wait(() => document.querySelectorAll('#agentList button').length === 2);
+  assert.equal(await js(() => document.querySelectorAll('#agentList button').length), reopened ? 3 : 2);
   await select(0);
   await wait(idle);
   if (!reopened) {
@@ -341,6 +341,36 @@ async function checkPage(wc, reopened) {
     await wait(() => document.body.classList.contains('light-theme'));
     await shot('light');
   }
+  async function change(id, name) {
+    await click('#' + id);
+    await js(value => {
+      document.getElementById('entryName').value = value;
+      document.getElementById('saveEntry').click();
+      document.getElementById('saveEntry').click();
+    }, name);
+    await wait(() => !document.getElementById('directoryEditor').open);
+  }
+  if (!reopened) {
+    await type('改名不丢稿');
+    await change('createAgent', '临时');
+    assert(await js(() => document.querySelector('#messageInput').disabled &&
+      document.querySelector('#sendMessageBtn').disabled && !document.querySelector('#chatMessages').childElementCount));
+    await change('renameAgent', '潮汐');
+    await change('createTopic', '随想录');
+    await wait(idle);
+    await type('新话题草稿');
+    await change('renameTopic', '<未发送>');
+    assert.equal(await draft(), '新话题草稿');
+    await select(1);
+    await wait(idle);
+    assert.equal(await draft(), '改名不丢稿');
+  }
+  await select(2);
+  await wait(idle);
+  assert.equal(await draft(), reopened ? '' : '新话题草稿');
+  assert(await js(() => document.querySelector('#currentChatAgentName').textContent === '潮汐' &&
+    document.querySelector('#topicName').textContent === '<未发送>' && !document.querySelector('#chatMessages').childElementCount));
+  if (reopened) console.log('PASS REG / create / rename / empty agent / same-name isolation / reopen');
 }
 
 function fail(error) {

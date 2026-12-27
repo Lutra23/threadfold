@@ -35,14 +35,26 @@
       </div>
       <div class="sidebar-list-scroll">
         <section class="sidebar-tab-content active" id="tabContentAgents">
-          <h2>助手</h2><ul class="agent-list" id="agentList"></ul>
+          <div class="directory-heading"><h2>助手</h2>
+            <button id="renameAgent" aria-label="改名当前助手" disabled>改名</button>
+            <button id="createAgent" aria-label="新建助手" disabled>＋ 新建</button>
+          </div><ul class="agent-list" id="agentList"></ul>
         </section>
         <section class="sidebar-tab-content active" id="tabContentTopics">
-          <h2>话题</h2><ul class="topic-list" id="topicList"></ul>
+          <div class="directory-heading"><h2>话题</h2>
+            <button id="renameTopic" aria-label="改名当前话题" disabled>改名</button>
+            <button id="createTopic" aria-label="新建话题" disabled>＋ 新建</button>
+          </div><ul class="topic-list" id="topicList"></ul>
         </section>
       </div>
-      <div class="session-note"><strong>离线回声</strong></div>
+      <div class="session-note"><strong>离线回声 · 临时目录</strong></div>
     </aside>
+    <dialog id="directoryEditor" aria-labelledby="entryTitle">
+      <label id="entryTitle" for="entryName"></label>
+      <input id="entryName" maxlength="80" autocomplete="off" autofocus aria-describedby="directoryError">
+      <div role="alert" id="directoryError"></div>
+      <footer><button id="cancelEntry">取消</button><button id="saveEntry">保存</button></footer>
+    </dialog>
     <section id="nextUiMainPanel" class="next-ui-main-panel">
       <main class="main-content">
         <header class="chat-header vcp-ui-scope">

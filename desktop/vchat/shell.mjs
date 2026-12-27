@@ -1,4 +1,5 @@
 // VCPChat list/theme wiring adapted for Threadfold; see SOURCES.md.
+import { mountEditor } from './sidebar/editor.mjs';
 import { mountGlass } from './glass.mjs';
 import { mountMotion } from './motion.mjs';
 import { createSend } from './composer/send.mjs';
@@ -21,7 +22,7 @@ function listButton(list, kind, name) {
 }
 
 /** The directory owner supplies opaque scopes. No file names, history or IPC in the sidebar. */
-export function mountShell({ agents, topics }) {
+export function mountShell({ agents, topics }, directory) {
   const events = new AbortController();
   const { signal } = events;
   const input = get('messageInput');
@@ -86,7 +87,7 @@ export function mountShell({ agents, topics }) {
     if (!sidebar.hidden) agentList.querySelector('[aria-current]')?.focus();
   }, { signal });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && compact.matches && !sidebar.hidden) {
+    if (event.key === 'Escape' && !get('directoryEditor').open && compact.matches && !sidebar.hidden) {
       expand(false);
       toggle.focus();
     }
@@ -95,49 +96,87 @@ export function mountShell({ agents, topics }) {
     if (compact.matches && !sidebar.hidden && !toggle.contains(event.target)) expand(false);
   }, { signal });
 
-  let activeAgent, activeTopic;
-  // The directory is a mount-time snapshot. Keep the original order and topic objects.
-  const byAgent = Map.groupBy(topics, topic => topic.agentId);
+  let activeAgent, activeTopic, agent, topic;
+  const byAgent = Map.groupBy(topics.map(t => ({ ...t })), t => t.agentId);
   const selected = new Map();
-  function chooseTopic(button, topic) {
+  function chooseTopic(button, item) {
     motion.topic(activeTopic, button);
     activeTopic?.removeAttribute('aria-current');
     activeTopic = button;
+    topic = item;
     button.setAttribute('aria-current', 'true');
-    get('topicName').textContent = topic.name;
-    selected.set(topic.agentId, topic.scope);
-    sender.select(topic.scope);
+    get('topicName').textContent = item.name;
+    get('renameTopic').disabled = !directory;
+    input.disabled = false;
+    selected.set(item.agentId, item.scope);
+    sender.select(item.scope);
   }
-  function chooseAgent(button, agent) {
+  function addTopic(item) {
+    const button = listButton(topicList, 'topic', item.name);
+    button.onclick = () => {
+      chooseTopic(button, item);
+      if (compact.matches) { expand(false); input.focus(); }
+    };
+    return button;
+  }
+  function chooseAgent(button, item) {
     if (button === activeAgent) return;
     motion.agent(activeAgent, button);
     activeAgent?.removeAttribute('aria-current');
     activeAgent = button;
+    agent = item;
     button.setAttribute('aria-current', 'true');
-    get('currentChatAgentName').textContent = agent.name;
+    get('currentChatAgentName').textContent = item.name;
+    get('renameAgent').disabled = get('createTopic').disabled = !directory;
     topicList.replaceChildren();
-    const group = byAgent.get(agent.id);
-    const previous = selected.get(agent.id) ?? group[0].scope;
-    for (const topic of group) {
-      const item = listButton(topicList, 'topic', topic.name);
-      item.onclick = () => {
-        chooseTopic(item, topic);
-        if (compact.matches) { expand(false); input.focus(); }
-      };
-      if (topic.scope === previous) chooseTopic(item, topic);
+    activeTopic = topic = null;
+    const group = byAgent.get(item.id);
+    if (!group.length) {
+      get('renameTopic').disabled = input.disabled = true;
+      get('topicName').textContent = '尚无话题';
+      sender.select(null);
+      return;
     }
+    const previous = selected.get(item.id) ?? group[0].scope;
+    for (const entry of group) {
+      const node = addTopic(entry);
+      if (entry.scope === previous) chooseTopic(node, entry);
+    }
+  }
+  function addAgent(item) {
+    if (!byAgent.has(item.id)) byAgent.set(item.id, []);
+    const button = listButton(agentList, 'agent', item.name);
+    button.onclick = () => chooseAgent(button, item);
+    return button;
+  }
+  function apply(record) {
+    const item = { ...record };
+    const isTopic = !!item.agentId;
+    const current = isTopic ? topic : agent;
+    if (item.id === current?.id) {
+      const node = isTopic ? activeTopic : activeAgent;
+      current.name = item.name;
+      node.title = node.firstElementChild.textContent = item.name;
+      get(isTopic ? 'topicName' : 'currentChatAgentName').textContent = item.name;
+    } else if (isTopic) {
+      byAgent.get(item.agentId).push(item);
+      chooseTopic(addTopic(item), item);
+    } else {
+      chooseAgent(addAgent(item), item);
+    }
+    (isTopic ? activeTopic : activeAgent).scrollIntoView({ block: 'nearest' });
   }
   input.disabled = true;
-  for (const agent of agents) {
-    const button = listButton(agentList, 'agent', agent.name);
-    button.disabled = !byAgent.has(agent.id);
-    button.onclick = () => chooseAgent(button, agent);
-    if (!activeAgent && !button.disabled) {
-      input.disabled = false;
-      chooseAgent(button, agent);
-    }
+  for (const record of agents) {
+    const item = { ...record };
+    const button = addAgent(item);
+    if (!activeAgent) chooseAgent(button, item);
   }
-  if (!activeAgent) status.textContent = '暂无可用话题';
+  if (!activeAgent) status.textContent = '请先新建助手';
+  if (directory) {
+    get('createAgent').disabled = false;
+    mountEditor(directory, () => ({ agent, topic }), apply, signal);
+  }
 
   function dispose() {
     events.abort();

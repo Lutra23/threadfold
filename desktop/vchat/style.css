@@ -33,7 +33,15 @@
   .brand { font-size:var(--brand); font-weight:600; letter-spacing:-.035em; padding-inline:var(--s3) }
   .brand svg { width:var(--s8) }
   h2,.session-note,small,#keys,#status { font-size:var(--small); color:var(--secondary-text); font-weight:400 }
-  h2 { padding:var(--s6) var(--s3) var(--s3); letter-spacing:.06em }
+  .directory-heading { display:flex; align-items:center; padding:var(--s4) var(--s1) var(--s1) var(--s3); flex-wrap:wrap }
+  .directory-heading h2 { margin-right:auto; letter-spacing:.06em }
+  .directory-heading button { width:auto; font-size:var(--small); padding:var(--s1) var(--s2); color:var(--highlight-text); isolation:isolate }
+  #directoryEditor { width:min(22rem,90vw); background:var(--primary-bg); color:inherit; border:1px solid var(--border-color); border-radius:var(--corner); box-shadow:var(--shadow); padding:var(--s6) }
+  #directoryEditor::backdrop { background:rgb(10 22 44 / .32) }
+  #entryName { margin-block:var(--s3); padding:var(--s2); width:100%; font:inherit; color:inherit; background:var(--panel); border:1px solid var(--border-color); border-radius:var(--corner) }
+  #directoryError { min-height:1.7em; font-size:var(--small) }
+  #directoryEditor footer { display:flex; justify-content:flex-end; gap:var(--s2) }
+  #saveEntry { background:var(--accent-bg); color:var(--highlight-text) }
   .sidebar-tab-content + .sidebar-tab-content { margin-top:var(--s3) }
   .sidebar li + li { margin-top:var(--s1) }
   .sidebar button { width:100%; display:flex; align-items:center; gap:var(--s3); text-align:left; min-height:calc(var(--button) + var(--s1)); border-radius:var(--pill) }

@@ -341,3 +341,23 @@ test('空活动稿不造气泡，停止只传当前 run，取消/失败/中断�
   assert.ok(s.rows.every(r => r.role === 'user'));
   assert.deepEqual(s.rows.map(r => r.state), ['failed', 'interrupted', 'cancelled']);
 });
+
+test('空助手不能向旧话题发送，旧快照迟到不回填，切回恢复草稿', async t => {
+  const slow = Promise.withResolvers();
+  const s = fixture(t, { snapshot: () => slow.promise });
+  const pending = s.select('A');
+  s.edit('未发草稿');
+  s.select(null);
+  slow.resolve(completed);
+  await pending;
+  s.notify('A');
+  s.edit('错误目标');
+  await s.send();
+  assert.equal(s.state.phase, 'empty');
+  assert.deepEqual(s.rows, []);
+  assert.deepEqual(s.sends, []);
+  assert.deepEqual(s.reads, [['A', -1]]);
+  await s.select('A');
+  assert.equal(s.state.text, '未发草稿');
+  assert.equal(s.rows.length, 2);
+});

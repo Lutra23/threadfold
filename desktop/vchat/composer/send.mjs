@@ -101,6 +101,13 @@ export function createSend(fold, onState, onRows) {
 
   function select(scope) {
     if (disposed) return;
+    if (scope === null) {
+      generation++;
+      current = history = live = operation = null;
+      onRows([]);
+      onState({ scope, text: '', canSend: false, phase: 'empty', status: '请先新建话题' });
+      return;
+    }
     if (current?.scope === scope) return refresh(current);
     if (!drafts.has(scope)) drafts.set(scope, { scope, text: '' });
     current = drafts.get(scope);

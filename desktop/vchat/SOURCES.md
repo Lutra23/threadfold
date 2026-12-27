@@ -2,7 +2,7 @@
 
 从仓库根运行 `node scripts/vchat.cjs` 预览；`node scripts/vchat.cjs --check` 用同一个 Electron 宿主验收，附加 `--shots <已有目录>` 可输出空态、流式、终稿、浅色截图。`node --test test/send.test.mjs` 验证快照、并发、丢确认、存盘失败和投影复用。默认生产页与公共烟测未切换。
 
-[施工图 §6](../../docs/blueprint.md) 的 REG、JOIN 属于主进程工作包。独立宿主仅给这次预览发放合成目录，使用真实 preload、IPC、Session、Pi 离线回声与临时历史；进程退出后清除。不要在这里输入需保留的内容。未来由可信启动入口传 `mountShell({agents, topics})`，每项按 §6.4，返回卸载函数。当前只有选择，没有模拟新建/改名；正式装配时替换预览提示，另验注册表、权限、附件及下一轮上下文，不能以本入口代签 U01–U06。
+[施工图 §6](../../docs/blueprint.md) 的 REG 已接入独立预览。`mountShell({agents, topics}, directory)` 接收 §6.4 列表和专用目录桥，返回卸载函数。Threadfold 新增 `sidebar/editor.mjs`、两个列表的新建与改名、空助手状态；目录与历史在同一临时根真实落盘，检查时关闭窗口再重开，**退出预览进程即清除**。不要输入需保留的内容。使用真实 preload、IPC、Session 与 Pi 离线回声；不是正式入口或全部验收通过声明。
 
 ## 上游与改动
 
