@@ -30,7 +30,6 @@ contextBridge.exposeInMainWorld('windowControls', {
 
 const directory = (op, data) => ipcRenderer.invoke('fold:registry', { v: 1, op, ...data });
 contextBridge.exposeInMainWorld('foldRegistry', {
-  enabled: process.argv.includes('--threadfold-directory'),
   listAgents: () => directory('listAgents'),
   listTopics: agentId => directory('listTopics', { agentId }),
   select: (agentId, id) => directory('select', { agentId, id }),

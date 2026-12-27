@@ -1,3 +1,4 @@
+import { fromMainFrame } from './ipc.cjs';
 import { createPreview } from './preview.mjs';
 
 export function previewBridge(ipc, win, url, dialog) {
@@ -11,10 +12,7 @@ export function previewBridge(ipc, win, url, dialog) {
   wc.on('did-start-loading', reset);
   wc.on('render-process-gone', reset);
   ipc.handle('fold:preview', async (event, input) => {
-    const frame = event.senderFrame;
-    if (disposed || !frame || event.sender !== wc || frame !== wc.mainFrame || frame.url !== url) {
-      return { error: 'FORBIDDEN' };
-    }
+    if (disposed || !fromMainFrame(event, wc, url)) return { error: 'FORBIDDEN' };
     const op = input?.op;
     if (op === 'clear' && input.v === 1 && Object.keys(input).length === 2) {
       reset();

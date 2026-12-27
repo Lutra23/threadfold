@@ -65,6 +65,12 @@ export async function openHistory(dir, io = fs) {
   const history = {
     get revision() { return doc.revision; },
     read: () => structuredClone(doc),
+    receipt(requestId, user) {
+      const prior = doc.turns.find(t => t.requestId === requestId);
+      if (!prior) return;
+      if (prior.user !== user) return { error: 'CONFLICT' };
+      return { runId: prior.runId, revision: doc.revision, status: prior.status };
+    },
     async begin({ requestId, user, revision }, runId) {
       if (!isId(requestId) || !isId(runId) || !isText(user) || runId === requestId) throw new Error('INVALID');
       if (doc.revision !== revision || doc.turns.at(-1)?.status === 'pending' ||

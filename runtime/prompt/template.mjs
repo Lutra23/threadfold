@@ -6,6 +6,10 @@ const clock = new Set(['Date', 'Today', 'Time']);
 const maxBytes = 128 * 1024;
 const fail = code => { throw new Error(code); };
 
+export function isBindingName(name) {
+  return typeof name === 'string' && /^[\p{L}\p{N}_-]{1,64}$/u.test(name) && !reserved.has(name) && !clock.has(name);
+}
+
 function checked(text) {
   if (typeof text !== 'string' || !text.isWellFormed()) fail('INVALID_PROMPT');
   if (Buffer.byteLength(text) > maxBytes) fail('PROMPT_LIMIT');
@@ -20,8 +24,7 @@ export function createPrompt({ system, variables = {}, data = {}, resources,
   const bindings = new Map();
   for (const [source, type] of [[variables, 'string'], [data, 'function']]) {
     for (const [name, value] of Object.entries(source)) {
-      if (!/^[\p{L}\p{N}_-]{1,64}$/u.test(name) || reserved.has(name) || clock.has(name) ||
-          bindings.has(name) || typeof value !== type) fail('INVALID_PROMPT');
+      if (!isBindingName(name) || bindings.has(name) || typeof value !== type) fail('INVALID_PROMPT');
       bindings.set(name, type === 'string' ? checked(value) : value);
     }
   }

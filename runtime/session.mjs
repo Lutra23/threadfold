@@ -65,11 +65,10 @@ export function createSession(history, notify = () => {}, execute = respond, dea
     const { requestId, user, revision } = input;
     if (!isId(requestId) || !isText(user) || !Number.isSafeInteger(revision) || revision < 0) return { error: 'INVALID' };
     if (active?.requestId === requestId) return active.user === user ? active.ack : { error: 'CONFLICT' };
-    const current = history.read();
-    const prior = current.turns.find(t => t.requestId === requestId);
-    if (prior) return prior.user === user ? { runId: prior.runId, revision: current.revision, status: prior.status } : { error: 'CONFLICT' };
+    const prior = history.receipt(requestId, user);
+    if (prior) return prior;
     if (active) return { error: active.phase === 'unsaved' ? 'UNSAVED' : 'BUSY' };
-    if (revision !== current.revision) return { error: 'STALE' };
+    if (revision !== history.revision) return { error: 'STALE' };
     const run = { requestId, user, runId: randomUUID(), controller: new AbortController(),
       revision: revision + 1, phase: 'starting', seq: 0, text: '' };
     active = run;

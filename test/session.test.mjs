@@ -41,6 +41,29 @@ test('real Faux streams, final saved once, next projection contains one prompt',
   assert.equal(s.snapshot().turns[1].assistant, '离线回声 · next');
 });
 
+test('admission reads no history snapshot; only the executor gets an isolated copy', async t => {
+  const gate = Promise.withResolvers();
+  const s = await fixture(t, ({ history }) => {
+    history.turns[0].user = 'not persisted';
+    return gate.promise;
+  });
+  const read = t.mock.method(s.history, 'read');
+  const req = input();
+  const ack = await s.send(req);
+  assert.equal((await s.send(input(1))).error, 'BUSY');
+  assert.equal(read.mock.callCount(), 1);
+  gate.resolve('saved');
+  await s.idle();
+  read.mock.resetCalls();
+  const replay = await s.send(req);
+  assert.deepEqual(replay, { runId: ack.runId, status: 'completed', revision: 2 });
+  replay.status = 'failed';
+  assert.equal((await s.send(req)).status, 'completed');
+  assert.equal((await s.send({ ...req, user: 'changed' })).error, 'CONFLICT');
+  assert.equal((await s.send(input())).error, 'STALE');
+  assert.equal(read.mock.callCount(), 0);
+});
+
 test('reservation, duplicate ACK across restart, conflict, stale and BUSY', async t => {
   const gate = Promise.withResolvers();
   let calls = 0;

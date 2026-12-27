@@ -59,7 +59,6 @@ async function exercise(root) {
   await wait(`document.getElementById('status').textContent === '请先新建助手'`);
   assert.equal(await js('typeof require'), 'undefined');
   assert.equal(await js('typeof process'), 'undefined');
-  assert.equal(await js('window.foldRegistry?.enabled'), true);
   assert.equal(await js(`document.getElementById('createAgent').disabled`), false);
   assert.equal(await js(`document.querySelectorAll('#agentList button').length`), 0);
   assert.equal(await js(`document.querySelectorAll('#topicList button').length`), 0);

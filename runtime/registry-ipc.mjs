@@ -1,3 +1,4 @@
+import { fromMainFrame } from './ipc.cjs';
 import { isId } from './history.mjs';
 
 const fields = new Map([
@@ -8,10 +9,7 @@ const fields = new Map([
 
 export function registryBridge(ipc, contents, url, registry) {
   ipc.handle('fold:registry', async (event, input) => {
-    const frame = event.senderFrame;
-    if (!frame || event.sender !== contents || frame !== contents.mainFrame || frame.url !== url) {
-      return { error: 'FORBIDDEN' };
-    }
+    if (!fromMainFrame(event, contents, url)) return { error: 'FORBIDDEN' };
     const keys = fields.get(input?.op);
     if (!keys || input.v !== 1 || Object.keys(input).length !== keys.length + 2 ||
         !['v', 'op', ...keys].every(k => Object.hasOwn(input, k)) ||

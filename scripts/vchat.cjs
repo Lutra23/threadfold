@@ -9,7 +9,6 @@ const { join, resolve } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 
 if (!process.versions.electron) {
-  const { spawnSync } = require('node:child_process');
   const { values } = require('node:util').parseArgs({ options: {
     check: { type: 'boolean' }, shots: { type: 'string' }
   } });
@@ -18,18 +17,9 @@ if (!process.versions.electron) {
     assert(values.check && statSync(values.shots).isDirectory(), '--shots 需配合 --check 并指定已有目录');
     args.push(`--shots=${resolve(values.shots)}`);
   }
-  const profile = mkdtempSync(join(tmpdir(), 'threadfold-vchat-'));
-  try {
-    const env = { ...process.env };
-    delete env.ELECTRON_RUN_AS_NODE;
-    const child = spawnSync(require('electron'), [__filename, `--user-data-dir=${profile}`, ...args],
-      { env, stdio: 'inherit', timeout: values.check ? 60000 : 0 });
-    if (child.error) throw child.error;
-    process.exitCode = child.status ?? 1;
-  } finally {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
-  }
-  return;
+  return require('./run-smoke.cjs')(__filename, {
+    prefix: 'threadfold-vchat-', timeout: values.check ? 60000 : 0, args,
+  });
 }
 
 const { app, BrowserWindow, dialog } = require('electron');

@@ -30,7 +30,9 @@
 
 动效参考 [Math Curve Loaders](https://github.com/Paidax01/math-curve-loaders) 的曲线思路，独立绘制双环三次曲线，仅 CSS 描边偏移，不复制该库的代码或资源。
 
-### Liquid Glass UI · MIT
+### Liquid Glass UI · MIT（历史署名）
+
+以下四个 JS 模块已随旧版主窗动效退役，保留来源与许可供历史版本追溯。
 
 [engine.ts · stepSpring](https://github.com/bilalgursen/liquid-glass/blob/2107a389cc0afecacc98e94c3ebb935123eea4d9/src/components/liquid-glass/engine.ts) → `spring.mjs`：保留原阻尼解与吸附阈值，移除类型标注。[physics.ts](https://github.com/bilalgursen/liquid-glass/blob/2107a389cc0afecacc98e94c3ebb935123eea4d9/src/components/liquid-glass/controls/glass/physics.ts) → `press.mjs`：沿用按压和横纵悬停弹簧参数，形变只作用于控件底片。`motion.mjs` 使用本地共享时钟协调选中底片与新消息，不对历史重放或流式每个字符做入场；降级或失焦时清除弹簧。主题用 Chromium 原生视图转场而非每帧重算整页色值。
 

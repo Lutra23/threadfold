@@ -1,13 +1,12 @@
 import { constants as fsConstants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { TextDecoder, types } from 'node:util';
+import { isBindingName } from './prompt/template.mjs';
 import { createModelProfile } from './model-profile.mjs';
 
 const PROFILE_FILE = 'profile.json';
 const MAX_BYTES = 64 * 1024;
 const MAX_ALIASES = 128;
-const ALIAS_RE = /^[\p{L}\p{N}_-]{1,64}$/u;
-const ALIAS_DENY = new Set(['Date', 'Time', 'Today', '__proto__', 'prototype', 'constructor']);
 const ERROR_CODES = new Set(['INVALID_SETTINGS', 'SETTINGS_STORAGE']);
 const FAKE_KEY = 'profile-store-validation-fixture-only';
 const OPEN_FLAGS = fsConstants.O_RDONLY
@@ -60,13 +59,6 @@ function ownDataSnapshot(value, allowedKeys, exactCount) {
   return snapshot;
 }
 
-function validateAlias(value) {
-  if (typeof value !== 'string' || !ALIAS_RE.test(value) || ALIAS_DENY.has(value)) {
-    fail('INVALID_SETTINGS');
-  }
-  return value;
-}
-
 function snapshotAliases(value) {
   if (!Array.isArray(value) || types.isProxy(value) || value.length > MAX_ALIASES) {
     fail('INVALID_SETTINGS');
@@ -96,7 +88,8 @@ function snapshotAliases(value) {
       || Object.hasOwn(descriptor, 'get') || Object.hasOwn(descriptor, 'set')) {
       fail('INVALID_SETTINGS');
     }
-    const alias = validateAlias(descriptor.value);
+    const alias = descriptor.value;
+    if (!isBindingName(alias)) fail('INVALID_SETTINGS');
     if (seen.has(alias)) fail('INVALID_SETTINGS');
     seen.add(alias);
     snapshot[index] = alias;

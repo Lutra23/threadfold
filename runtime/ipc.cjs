@@ -5,6 +5,11 @@ const fields = new Map([
   ['stop', ['runId']], ['retry', ['runId']],
 ]);
 
+function fromMainFrame(event, contents, url) {
+  const frame = event.senderFrame;
+  return !!frame && event.sender === contents && frame === contents.mainFrame && frame.url === url;
+}
+
 function bridge(ipc, contents, url, topics) {
   const dirty = new Set();
   function notify(scope, event) {
@@ -13,10 +18,7 @@ function bridge(ipc, contents, url, topics) {
     contents.send('fold:changed', { scope, ...event });
   }
   ipc.handle('fold:command', async (event, input) => {
-    const frame = event.senderFrame;
-    if (!frame || event.sender !== contents || frame !== contents.mainFrame || frame.url !== url) {
-      return { error: 'FORBIDDEN' };
-    }
+    if (!fromMainFrame(event, contents, url)) return { error: 'FORBIDDEN' };
     const keys = fields.get(input?.op);
     const session = topics.get(input?.scope);
     if (!session || input.v !== 1 || !keys || Object.keys(input).length !== keys.length + 3 ||
@@ -35,4 +37,4 @@ function bridge(ipc, contents, url, topics) {
   });
   return { notify, dispose: () => ipc.removeHandler('fold:command') };
 }
-module.exports = { bridge };
+module.exports = { bridge, fromMainFrame };

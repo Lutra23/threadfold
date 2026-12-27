@@ -26,7 +26,7 @@ function parse(raw) {
 
 // One handle per data root, owned by the main process. Readers see only committed rows.
 export async function openRegistry(root, io = fs) {
-  await io.mkdir(root, { recursive: true });
+  await io.mkdir(root, { recursive: true, mode: 0o700 });
   const path = join(root, 'registry.json');
   let state;
   try {

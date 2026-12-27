@@ -125,7 +125,7 @@ export function mountShell({ agents, topics }, directory) {
       submit.hidden = !stop.hidden || !retry.hidden;
     }
   }
-  const fold = directory ? registeredFold(window.fold, directory, topics) : window.fold;
+  const fold = registeredFold(window.fold, directory, topics);
   const sender = createSend(fold, show, messages.update);
   input.addEventListener('input', () => sender.edit(input.value), { signal });
   input.addEventListener('keydown', event => {
@@ -170,7 +170,7 @@ export function mountShell({ agents, topics }, directory) {
     topic = item;
     button.setAttribute('aria-current', 'true');
     get('topicName').textContent = item.name;
-    get('renameTopic').disabled = !directory;
+    get('renameTopic').disabled = false;
     input.disabled = false;
     selected.set(item.agentId, item.scope);
     preview?.(item.scope);
@@ -194,7 +194,7 @@ export function mountShell({ agents, topics }, directory) {
     agent = item;
     button.setAttribute('aria-current', 'true');
     get('currentChatAgentName').textContent = item.name;
-    get('renameAgent').disabled = get('createTopic').disabled = get('quickNewTopicBtn').disabled = !directory;
+    get('renameAgent').disabled = get('createTopic').disabled = get('quickNewTopicBtn').disabled = false;
     topicList.replaceChildren();
     activeTopic = topic = null;
     const group = byAgent.get(item.id);
@@ -243,10 +243,8 @@ export function mountShell({ agents, topics }, directory) {
     if (!activeAgent) chooseAgent(button, item);
   }
   if (!activeAgent) status.textContent = '请先新建助手';
-  if (directory) {
-    get('createAgent').disabled = false;
-    mountEditor(directory, () => ({ agent, topic }), apply, signal);
-  }
+  get('createAgent').disabled = false;
+  mountEditor(directory, () => ({ agent, topic }), apply, signal);
 
   function dispose() {
     events.abort();
@@ -274,4 +272,4 @@ async function bootDirectory(registry) {
   }
 }
 
-if (globalThis.foldRegistry?.enabled) void bootDirectory(globalThis.foldRegistry);
+void bootDirectory(globalThis.foldRegistry);

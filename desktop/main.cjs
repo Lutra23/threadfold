@@ -2,7 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { bridge } = require('../runtime/ipc.cjs');
+const { bridge, fromMainFrame } = require('../runtime/ipc.cjs');
 
 // Chromium may start dictionary downloads before the first window opens.
 app.on('session-created', session => {
@@ -12,7 +12,6 @@ app.on('session-created', session => {
 
 async function openWindow(root) {
   const { previewBridge } = await import('../runtime/preview-ipc.mjs');
-  await require('node:fs/promises').mkdir(root, { recursive: true, mode: 0o700 });
   const { openRegistry } = await import('../runtime/registry.mjs');
   const { registryBridge } = await import('../runtime/registry-ipc.mjs');
   const registry = await openRegistry(root);
@@ -25,7 +24,6 @@ async function openWindow(root) {
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true,
       nodeIntegration: false, webviewTag: false, spellcheck: false, partition: 'threadfold-offline',
-      additionalArguments: ['--threadfold-directory'],
     },
   });
   win.setMenu(null);
@@ -44,8 +42,7 @@ async function openWindow(root) {
     reply({ cancel: !allowed });
   });
   function control(event, op) {
-    if (win.isDestroyed() || event.sender !== wc || !event.senderFrame ||
-        event.senderFrame !== wc.mainFrame || event.senderFrame.url !== url) return;
+    if (win.isDestroyed() || !fromMainFrame(event, wc, url)) return;
     if (op === 'minimize') win.minimize();
     if (op === 'maximize') win.isMaximized() ? win.unmaximize() : win.maximize();
     if (op === 'close') win.close();

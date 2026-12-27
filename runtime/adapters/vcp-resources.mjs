@@ -1,10 +1,9 @@
 import { constants as fsConstants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { TextDecoder, types } from 'node:util';
+import { isBindingName } from '../prompt/template.mjs';
 
 const MAX_BYTES = 65536;
-const ALIAS_RE = /^[\p{L}\p{N}_-]{1,64}$/u;
-const ALIAS_DENY = new Set(['Date', 'Time', 'Today', '__proto__', 'prototype', 'constructor']);
 const ERROR_CODES = new Set(['INVALID_RESOURCES', 'FORBIDDEN', 'ABORTED', 'RESOURCE_UNAVAILABLE']);
 const DEVICE_NAMES = new Set(['CON', 'PRN', 'AUX', 'NUL']);
 const OPEN_FLAGS = fsConstants.O_RDONLY
@@ -109,9 +108,7 @@ function copyFiles(files) {
   const mapping = Object.create(null);
   let agentCount = 0;
   for (const key of keys) {
-    if (typeof key !== 'string' || !ALIAS_RE.test(key) || ALIAS_DENY.has(key)) {
-      fail('INVALID_RESOURCES');
-    }
+    if (!isBindingName(key)) fail('INVALID_RESOURCES');
     let descriptor;
     try {
       descriptor = Object.getOwnPropertyDescriptor(files, key);

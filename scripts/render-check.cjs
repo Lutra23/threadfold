@@ -1,25 +1,11 @@
 'use strict';
 
 // node scripts/render-check.cjs：独立于生产窗口、聊天桥和公共烟测。
-const { mkdtempSync, rmSync } = require('node:fs');
-const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 if (!process.versions.electron) {
-  const { spawnSync } = require('node:child_process');
-  const profile = mkdtempSync(join(tmpdir(), 'threadfold-render-'));
-  try {
-    const env = { ...process.env };
-    delete env.ELECTRON_RUN_AS_NODE;
-    const child = spawnSync(require('electron'), [__filename, `--user-data-dir=${profile}`],
-      { env, stdio: 'inherit', timeout: 60000 });
-    if (child.error) throw child.error;
-    process.exitCode = child.status ?? 1;
-  } finally {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
-  }
-  return;
+  return require('./run-smoke.cjs')(__filename, { prefix: 'threadfold-render-', timeout: 60000 });
 }
 
 const { app, BrowserWindow, session } = require('electron');
