@@ -136,3 +136,7 @@ const execute = createResponder(profile, undefined, report => {
 - `messages` 是最终 POST 里消息条数。`commonMessages` 是从头起逐条相同的完整消息数。首跳对比同一 Session、同一执行器最近成功 Run 的首跳（无基线为 null），续跳只对比本次 Run 上一跳，首条不同为 0。每个执行器随机密钥，仅用内存 HMAC 比对序列化消息，不保存原文。变化行内仍可能有可复用内容；不衡量 token、供应商分词、网关改写或远端命中。
 - `usage = { input, output, cacheRead, cacheWrite }` 单位为 token，取 Pi `onProviderStreamEvent` 最后一份非空 usage 快照，不累加，字段不跨帧补齐。读取 `prompt_tokens`、`completion_tokens`、`prompt_tokens_details.cached_tokens` 或 `prompt_cache_hit_tokens`、`prompt_tokens_details.cache_creation_tokens`。命中字段冲突、与 `prompt_cache_miss_tokens` 不符或超过输入时读取量为 null；未命中不等于写入。只接受非负安全整数，显式 0 保留；无数据为 null。只有输入大于 0 且读取量已知才可计算读取占比，不能推断真实账单或上游缓存策略。
 - `node --test test/request-meter.test.mjs test/chat-provider.test.mjs test/session.test.mjs`：核对同一执行器的两个独立 Session、动态托盘、截断、终止帧后的 usage、显式零与缺失、观察者异常和授权撤销。
+
+### 可选联网搜索
+
+启动桌面端前为本进程设置 THREADFOLD_BRAVE_SEARCH_KEY（独立 Brave Search API 密钥，不用模型密钥）。未配置不注册 web_search。在线话题逐次弹窗确认，允许后向 Brave 发送搜索词，最多五条标题、链接和摘要回传模型，不抓取链接。搜索可能计费；取消不能收回已发送的数据。移除环境变量并重启可关闭。
