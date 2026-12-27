@@ -24,3 +24,13 @@ if (process.argv.includes('--threadfold-registry')) {
     renameTopic: (agentId, topicId, name) => call('renameTopic', { agentId, topicId, name }),
   });
 }
+
+if (process.argv.includes('--threadfold-preview')) {
+  const call = (op, fields) => ipcRenderer.invoke('fold:preview', { v: 1, op, ...fields });
+  contextBridge.exposeInMainWorld('localPreview', {
+    image: () => call('image'),
+    workspace: () => call('workspace'),
+    open: id => call('open', { id }),
+    clear: () => call('clear'),
+  });
+}

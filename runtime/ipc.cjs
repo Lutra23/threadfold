@@ -5,7 +5,7 @@ const fields = new Map([
   ['stop', ['runId']], ['retry', ['runId']],
 ]);
 
-function bridge(ipc, contents, url, topics) {
+function bridge(ipc, contents, url, topics, preview) {
   const dirty = new Set();
   let disposed = false;
   const registry = typeof topics.command === 'function';
@@ -14,6 +14,11 @@ function bridge(ipc, contents, url, topics) {
     const frame = event.senderFrame;
     return !!frame && frame === contents.mainFrame && frame.url === url && contents.getURL() === url;
   }
+  if (preview) ipc.handle('fold:preview', async (event, input) => {
+    if (!trusted(event)) return { error: 'FORBIDDEN' };
+    const result = await preview.command(input);
+    return trusted(event) ? result : { error: 'FORBIDDEN' };
+  });
   if (registry) ipc.handle('fold:directory', (event, input) => {
     if (!trusted(event)) return { error: 'FORBIDDEN' };
     return topics.command(input);
@@ -51,6 +56,10 @@ function bridge(ipc, contents, url, topics) {
     dirty.clear();
     ipc.removeHandler('fold:command');
     if (registry) ipc.removeHandler('fold:directory');
+    if (preview) {
+      preview.close();
+      ipc.removeHandler('fold:preview');
+    }
   }
   return { notify, dispose };
 }

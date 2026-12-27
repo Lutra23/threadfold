@@ -40,3 +40,30 @@ test('one dirty notice until snapshot; disposable handler', async () => {
   link.dispose();
   assert.equal(getHandler(), null);
 });
+
+test('preview is a separate main-frame capability and drops late replies', async () => {
+  const handlers = new Map();
+  const ipc = { handle: (key, fn) => handlers.set(key, fn), removeHandler: key => handlers.delete(key) };
+  const url = 'file:///preview.html';
+  const sender = { mainFrame: { url }, getURL: () => url, isDestroyed: () => false };
+  const event = { sender, senderFrame: sender.mainFrame };
+  const old = bridge(ipc, sender, url, new Map());
+  assert(!handlers.has('fold:preview'));
+  old.dispose();
+  let requests = 0, closed = 0;
+  const pending = Promise.withResolvers();
+  const link = bridge(ipc, sender, url, new Map(), {
+    command() { requests++; return pending.promise; }, close() { closed++; },
+  });
+  const call = handlers.get('fold:preview');
+  assert.equal((await call({ ...event, senderFrame: { url } })).error, 'FORBIDDEN');
+  assert.equal(requests, 0);
+  const late = call(event, { v: 1, op: 'image' });
+  link.dispose();
+  link.dispose();
+  pending.resolve({ bytes: 'private' });
+  assert.equal((await late).error, 'FORBIDDEN');
+  assert.equal(requests, 1);
+  assert.equal(closed, 1);
+  assert.equal(handlers.size, 0);
+});
