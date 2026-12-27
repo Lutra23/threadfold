@@ -23,7 +23,7 @@ const server = require('node:http').createServer(async (req, res) => {
     if (requests.length === 1) {
       res.end(
         frame({ tool_calls: [{ index: 0, id: 'call_read_note_1', type: 'function', function: { name: 'read_note', arguments: '{}' } }] }) +
-        frame({}, 'tool_calls') +
+        frame({}, 'tool_calls') + 'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3}}\n\n' +
         'data: [DONE]\n\n'
       );
       return;
@@ -34,7 +34,7 @@ const server = require('node:http').createServer(async (req, res) => {
     assert.equal(toolMsg.tool_call_id, 'call_read_note_1');
     const content = typeof toolMsg.content === 'string' ? toolMsg.content : JSON.stringify(toolMsg.content);
     assert.ok(content.includes(noteText), 'tool message missing note content');
-    res.end(frame({ content: 'REMOTE_OK' }, 'stop') + 'data: [DONE]\n\n');
+    res.end(frame({ content: 'REMOTE_OK' }, 'stop') + 'data: {"choices":[],"usage":{"prompt_tokens":21,"completion_tokens":5}}\n\n' + 'data: [DONE]\n\n');
   } catch (err) {
     serverError = err;
     if (!res.headersSent) res.writeHead(500);
@@ -98,6 +98,7 @@ async function run(root) {
       return js(`chatMessages.innerText.includes('REMOTE_OK') && !modelAccess.disabled`);
     }, 'reply');
     await wait(() => js("memoryAccess.title.includes('最近匹配行：2')"), 'memory lines');
+    assert.equal(await js('modelAccess.title'), '最近一轮 · 请求 2 次 · 文件读取 1 次 · Token 输入 33 / 输出 8');
     await js('memoryAccess.click()');
     await wait(() => js("memoryAccess.dataset.on === 'false' && !memoryAccess.title.includes('note.txt')"), 'memory revoke');
     await toolState('撤销');
@@ -105,6 +106,7 @@ async function run(root) {
     await toolState('授权');
     await js('modelAccess.click()');
     await state('离线');
+    assert.equal(await js("!modelAccess.title && toolAccess.hidden && memoryAccess.hidden"), true);
     await close();
     win = await openWindow(root);
     await state('离线');

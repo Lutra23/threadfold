@@ -64,7 +64,7 @@ exports.installModelWindow = function ({ win, url, topics, grants, store, access
         return { error: 'UNAVAILABLE' };
       }
     } else if (op !== 'status') return { error: 'INVALID' };
-    return { enabled: grants.enabled(scope), tools: grants.hasSource(scope, 'tools'), memory: grants.memoryStatus(scope), error };
+    return { enabled: grants.enabled(scope), tools: grants.hasSource(scope, 'tools'), memory: grants.memoryStatus(scope), usage: grants.usage(scope), error };
   });
   ipcMain.handle('fold:model-settings', async (event, op, config, key) => {
     const ticket = active;

@@ -45,17 +45,25 @@ export function mountShell({ agents, topics }, directory) {
   const tool = get('toolAccess');
   tool.addEventListener('click', () => updateModel(tool.dataset.on === 'true' ? 'denyTool' : 'allowTool'), { signal });
   let scope, epoch = 0, online = false;
+  let changing = false, refreshPending = false;
   function selectModel(next) {
     epoch++;
+    changing = refreshPending = false;
     scope = next;
     memory.hidden = true;
     memory.title = '';
     tool.hidden = true;
+    model.title = '';
     model.hidden = !next || !window.foldModel;
     model.disabled = true;
     model.textContent = '检查模型…';
   }
   async function updateModel(op) {
+    if (op === 'status' && changing) {
+      refreshPending = true;
+      return;
+    }
+    changing = op !== 'status';
     const token = ++epoch;
     memory.disabled = true;
     tool.disabled = true;
@@ -63,6 +71,11 @@ export function mountShell({ agents, topics }, directory) {
     let result;
     try { result = await window.foldModel[op](scope); } catch { /* show retry */ }
     if (signal.aborted || token !== epoch) return;
+    changing = false;
+    if (refreshPending) {
+      refreshPending = false;
+      if (!result?.error) return updateModel('status');
+    }
     const unknown = typeof result?.enabled !== 'boolean';
     online = result?.enabled === true;
     memory.hidden = !online;
@@ -78,6 +91,9 @@ export function mountShell({ agents, topics }, directory) {
     tool.disabled = false;
     tool.dataset.on = String(!!result?.tools);
     tool.textContent = result?.tools ? '撤销文件工具' : result?.error === 'NOTE_FAILED' ? '授权失败 · 重选 ≤64 KiB' : '授权文件工具';
+    const usage = online && result?.usage;
+    model.title = usage ? '最近一轮 · 请求 ' + usage.requests + ' 次 · 文件读取 ' + usage.reads +
+      ' 次 · Token 输入 ' + (usage.input ?? '未知') + ' / 输出 ' + (usage.output ?? '未知') : '';
     model.dataset.unknown = String(unknown);
     model.textContent = result?.error === 'NEW_TOPIC_REQUIRED' ? '请新建空话题联网' :
       unknown ? '重查模型状态' : online ? '联网 · 撤权' : '离线 · 模型设置';

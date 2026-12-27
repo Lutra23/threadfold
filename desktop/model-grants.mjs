@@ -18,8 +18,20 @@ export function modelGrants() {
   function enable(scope, profile, prompt, report, readers) {
     if (!scope || grants.has(scope)) throw new Error('INVALID_GRANT');
     const controller = new AbortController();
-    const execute = createResponder(profile, prompt, report, readers);
-    grants.set(scope, { profile, controller, execute, report, prompt, readers, sources: new Map(), runs: new Set() });
+    const stats = { current: null };
+    const observe = sample => {
+      const row = stats.current;
+      if (row?.id === sample.runId) {
+        row.total.requests++;
+        for (const key of ['input', 'output']) {
+          const n = sample.usage[key];
+          row.total[key] = n == null || row.total[key] == null ? null : row.total[key] + n;
+        }
+      }
+      return report?.(sample);
+    };
+    const execute = createResponder(profile, prompt, observe, readers);
+    grants.set(scope, { profile, controller, execute, stats, report: observe, prompt, readers, sources: new Map(), runs: new Set() });
   }
   function setSource(scope, identity, kind, value) {
     const grant = grants.get(scope);
@@ -39,6 +51,8 @@ export function modelGrants() {
       throw new Error('FORBIDDEN');
     }
     grant.runs.add(input.runId);
+    const total = { requests: 0, reads: 0, input: 0, output: 0 };
+    grant.stats.current = { id: input.runId, total };
     const signal = AbortSignal.any([input.signal, grant.controller.signal,
       ...Array.from(grant.sources.values(), s => s.controller.signal)]);
     if (grant.sources.size) {
@@ -57,12 +71,22 @@ export function modelGrants() {
         },
       } : memory || grant.prompt;
       const execute = createResponder(grant.profile, prompt, grant.report,
-        grant.sources.get('tools')?.value ?? grant.readers);
+        grant.sources.get('tools')?.value.map(reader => ({ ...reader,
+          async read(...args) {
+            const result = await reader.read(...args);
+            total.reads++;
+            return result;
+          },
+        })) ?? grant.readers);
       return execute({ ...input, signal });
     }
     return grant.execute({ ...input, signal });
   }
   return Object.freeze({ enable, revoke, clear, executeForTopic, setSource,
+    usage(scope) {
+      const total = grants.get(scope)?.stats.current?.total;
+      return total?.requests ? { ...total } : null;
+    },
     memoryStatus: scope => grants.get(scope)?.sources.get('memory')?.value.status?.() ?? null,
     endpoint: scope => grants.get(scope)?.profile.config.baseUrl,
     hasSource: (scope, kind) => grants.get(scope)?.sources.has(kind) ?? false,
