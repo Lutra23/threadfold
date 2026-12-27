@@ -54,7 +54,12 @@ async function openWindow(root) {
   win.once('closed', () => ipcMain.removeListener('fold:window', control));
   const link = bridge(ipcMain, wc, url, topics);
   const { topicSessions } = await import('../runtime/topic-sessions.mjs');
-  const pool = topicSessions(root, registry, topics, link.notify);
+  const { modelGrants } = await import('./model-grants.mjs');
+  const grants = modelGrants();
+  const pool = topicSessions(root, registry, topics, link.notify, undefined, grants.executeForTopic);
+  wc.on('did-start-loading', grants.clear);
+  wc.on('render-process-gone', grants.clear);
+  win.once('closed', grants.clear);
   let draining = false;
   win.on('closed', link.dispose);
   win.on('closed', previewBridge(ipcMain, win, url, dialog));
