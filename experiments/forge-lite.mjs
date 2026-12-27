@@ -3,7 +3,7 @@ import { bindReaders } from '../runtime/run-tools.mjs';
 import { pathToFileURL } from 'node:url';
 
 // Synthetic snapshot only. Never evaluate source or resolve host paths.
-const files = new Map([
+const base = new Map([
   ['total.js', 'export function total({ price, count }) {\n  return price * count;\n}'],
   ['cart.js', "import { total as compute } from './total.js';\nexport function checkout(item) {\n  return compute({ price: item.price, quantity: item.count });\n}"],
   ['other.js', 'export function total(n) { return n; }'],
@@ -14,7 +14,7 @@ const string = { type: 'string', minLength: 1, maxLength: 64 };
 const valid = t => typeof t === 'string' && t.trim() && t.length <= 64;
 const schema = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
-function query(terms, symbol) {
+function query(files, terms, symbol) {
   if (symbol !== undefined && !valid(symbol)) throw Error('INVALID');
   if (!Array.isArray(terms) || !terms.length || terms.length > 4 || !terms.every(valid)) throw Error('INVALID');
   const hits = [];
@@ -29,7 +29,12 @@ function query(terms, symbol) {
 }
 
 // One instance per turn. Host binds topic; the model cannot supply one.
-export function openDemo(topic) {
+export function openDemo(topic, multi = false) {
+  const files = new Map(base);
+  if (multi) for (let i = 1; i <= 12; i++) {
+    const key = [4, 9].includes(i) ? 'units' : 'count';
+    files.set(`channel${i}.js`, `import { total as cost${i} } from './total.js';\nexport function quote(item) { return cost${i}({ price: item.price, ${key}: item.count }); }`);
+  }
   if (!valid(topic)) throw Error('INVALID_TOPIC');
   const shown = new Set();
   const events = [];
@@ -58,9 +63,9 @@ export function openDemo(topic) {
   const readers = [
     reader('forge_files', 'List synthetic project files.', {}, () => ({ status: 'OK', files: [...files.keys()] })),
     reader('forge_read', 'Read one snapshot file.', { path: string }, ({path}) => files.has(path) ? { status: 'OK', source: files.get(path) } : { status: 'NOT_AVAILABLE' }),
-    reader('forge_search', 'Find literal text.', { text: string }, ({text}) => query([text])),
+    reader('forge_search', 'Find literal text.', { text: string }, ({text}) => query(files, [text])),
     reader('forge_links', 'Compare an exported function and direct named import callers, including aliases.', { path: string, name: string }, ({path,name}) => links(files,path,name)),
-    reader('forge_query', 'Find literal lines; optional symbol joins same-name definitions and named import callers.', { terms: { type: 'array', minItems: 1, maxItems: 4, items: string }, symbol: string }, ({terms,symbol}) => query(terms,symbol), ['terms']),
+    reader('forge_query', 'Find literal lines; optional symbol joins same-name definitions and named import callers.', { terms: { type: 'array', minItems: 1, maxItems: 4, items: string }, symbol: string }, ({terms,symbol}) => query(files,terms,symbol), ['terms']),
     reader('ability_read', 'Read the Forge investigation guide.', { name: { type: 'string', enum: ['forge'] } }, ({name}) => {
       if (name !== 'forge') throw Error('INVALID');
       return { status: 'OK', manual };
