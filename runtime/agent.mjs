@@ -6,7 +6,7 @@ import { isText } from './history.mjs';
 import { createRequestMeter } from './request-meter.mjs';
 import { bindReaders, createToolRun } from './run-tools.mjs';
 
-// The desktop still injects no profile. No environment-driven fallback.
+// Default offline path. Remote sessions require explicit authorization.
 export async function respond(input) {
   input.signal.throwIfAborted();
   const projection = project(input.history, input.runId);
