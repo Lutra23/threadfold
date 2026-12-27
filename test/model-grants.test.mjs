@@ -191,3 +191,32 @@ test('revoke aborts in-flight authorized request', { timeout: 10000 }, async t =
   assert.equal(session.snapshot().turns[1].status, 'completed');
   assert.match(session.snapshot().turns[1].assistant, /离线/);
 });
+
+test('tool and recall grants are independent and recalled data stays ephemeral', async t => {
+  const { requests, makeProfile } = await serverFixture(t, res => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.end(frame('ok', 'stop') + 'data: [DONE]\n\n');
+  });
+  const grants = modelGrants();
+  const { session } = await openTopicSession(t, grants, 'a');
+  grants.enable('a', makeProfile());
+  const id = grants.identity('a');
+  const calls = [];
+  grants.setSource('a', id, 'memory', async query => { calls.push(query); return 'SECRET_NOTE'; });
+  grants.setSource('a', id, 'tools', [{ name: 'read_note', description: 'Read note',
+    parameters: { type: 'object', properties: {} }, read: async () => 'ok' }]);
+  await sendAndSettle(t, session, 'first');
+  grants.setSource('a', id, 'memory', null);
+  await sendAndSettle(t, session, 'second');
+  grants.setSource('a', id, 'tools', null);
+  await sendAndSettle(t, session, 'third');
+  assert.deepEqual(calls, ['first']);
+  assert.equal(requests.length, 3);
+  assert.match(requests[0].body.messages.at(-1).content, /SECRET_NOTE/);
+  assert.doesNotMatch(JSON.stringify([session.snapshot(), ...requests.slice(1)]), /SECRET_NOTE/);
+  assert.deepEqual(requests.map(r => r.body.tools?.length ?? 0), [1, 1, 0]);
+  grants.revoke('a');
+  grants.enable('a', makeProfile());
+  assert.throws(() => grants.setSource('a', id, 'tools', []), /FORBIDDEN/);
+  grants.clear();
+});
