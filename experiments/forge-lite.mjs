@@ -9,12 +9,27 @@ const base = new Map([
   ['other.js', 'export function total(n) { return n; }'],
   ['example.js', "import { checkout } from './cart.js';\nconsole.log(checkout({ price: 12, count: 2 })); // expected 24"]
 ]);
-const manual = 'Optionally add symbol to forge_query to compare all same-name exports with direct callers. Use forge_query with 1–4 literal terms to compare matching lines across files. Shared matches appear once. Check caller keys against destructured parameters. Text matches are not proven call sites. Use forge_links(path, name) on the defining module to compare destructured keys and direct imported call arguments.';
+const manual = 'For a compact caller audit use forge_query({symbol,view:"missing"}) without terms. Unknown or skipped sites need inspection; defaults may make missing keys optional. Optionally add symbol to forge_query to compare all same-name exports with direct callers. Use forge_query with 1–4 literal terms to compare matching lines across files. Shared matches appear once. Check caller keys against destructured parameters. Text matches are not proven call sites. Use forge_links(path, name) on the defining module to compare destructured keys and direct imported call arguments.';
 const string = { type: 'string', minLength: 1, maxLength: 64 };
 const valid = t => typeof t === 'string' && t.trim() && t.length <= 64;
 const schema = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
-function query(files, terms, symbol) {
+function query(files, terms, symbol, view = 'full') {
+  if (!['full','missing'].includes(view)) throw Error('INVALID');
+  if (view === 'missing') {
+    if (!valid(symbol) || terms !== undefined) throw Error('INVALID');
+    const rows = [...files.keys()].map(path => links(files,path,symbol)).filter(r => r.status === 'OK');
+    const summaries = rows.map(({definition, calls, skipped}) => {
+      const candidates = [], unknown = [];
+      for (const {file,line,supplied} of calls) {
+        if (!definition.destructured || !supplied) { unknown.push({file,line}); continue; }
+        const missing = definition.destructured.filter(k => !supplied.includes(k));
+        if (missing.length) candidates.push({file,line,missing,supplied});
+      }
+      return {definition, total: calls.length, skipped, candidates, unknown};
+    });
+    return {status: rows.length ? 'OK' : 'NO_SYMBOL', scope: rows[0]?.scope, summaries};
+  }
   if (symbol !== undefined && !valid(symbol)) throw Error('INVALID');
   if (!Array.isArray(terms) || !terms.length || terms.length > 4 || !terms.every(valid)) throw Error('INVALID');
   const hits = [];
@@ -65,7 +80,7 @@ export function openDemo(topic, multi = false) {
     reader('forge_read', 'Read one snapshot file.', { path: string }, ({path}) => files.has(path) ? { status: 'OK', source: files.get(path) } : { status: 'NOT_AVAILABLE' }),
     reader('forge_search', 'Find literal text.', { text: string }, ({text}) => query(files, [text])),
     reader('forge_links', 'Compare an exported function and direct named import callers, including aliases.', { path: string, name: string }, ({path,name}) => links(files,path,name)),
-    reader('forge_query', 'Find literal lines; optional symbol joins same-name definitions and named import callers.', { terms: { type: 'array', minItems: 1, maxItems: 4, items: string }, symbol: string }, ({terms,symbol}) => query(files,terms,symbol), ['terms']),
+    reader('forge_query', 'Default full: supply terms, optionally symbol to join definitions and callers. For missing destructured keys across callers use view=missing with symbol only. Candidates, not proven bugs.', { terms: { type: 'array', minItems: 1, maxItems: 4, items: string }, symbol: string, view: {type:'string', enum:['full','missing']} }, ({terms,symbol,view}) => query(files,terms,symbol,view), []),
     reader('ability_read', 'Read the Forge investigation guide.', { name: { type: 'string', enum: ['forge'] } }, ({name}) => {
       if (name !== 'forge') throw Error('INVALID');
       return { status: 'OK', manual };

@@ -35,3 +35,10 @@ assert.equal(direct.calls.length, 13);
 assert.equal(matches[1].calls.length, 0);
 assert.deepEqual(direct.calls.filter(c => !c.supplied.includes('count')).map(c => `${c.file}:${c.line}`).sort(), ['cart.js:3','channel4.js:2','channel9.js:2']);
 console.log('Verified equivalent evidence, 13 callers, 3 mismatches, distractor excluded.');
+console.log('Missing-key audit across both definitions:');
+const [audit] = await measure([['forge_query',{symbol:'total',view:'missing'}]]);
+assert.deepEqual(audit.summaries, matches.map(({definition,calls,skipped}) => ({
+  definition, total:calls.length, skipped, unknown:[],
+  candidates:calls.filter(c=>!c.supplied.includes('count')).map(({file,line,supplied})=>({file,line,supplied,missing:['count']}))
+})));
+console.log('Verified identical audit targets and supplied keys.');
