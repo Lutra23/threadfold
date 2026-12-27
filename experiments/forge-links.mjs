@@ -8,6 +8,7 @@ export function links(files, path, name) {
   const def = functions(path).find(f => f.id.name === name);
   if (!def) return { status: 'NO_SYMBOL' };
   const keys = obj => obj?.properties?.every(p => p.type === 'Property' && !p.computed && p.key.type === 'Identifier') ? obj.properties.map(p => p.key.name) : null;
+  const defaults = def.params[0]?.properties?.filter(p => p.value?.type === 'AssignmentPattern' && !p.computed && p.key.type === 'Identifier').map(p => p.key.name) ?? [];
   const calls = [];
   let skipped = 0;
   for (const file of files.keys()) {
@@ -24,5 +25,5 @@ export function links(files, path, name) {
       }
     }
   }
-  return { status: 'OK', definition: { path, line: def.loc.start.line, name, destructured: keys(def.params[0]) }, calls, skipped, scope: 'Flat snapshot: direct named imports and single-return exported callers only' };
+  return { status: 'OK', definition: { path, line: def.loc.start.line, name, destructured: keys(def.params[0]), ...(defaults.length ? { defaults } : {}) }, calls, skipped, scope: 'Flat snapshot: direct named imports and single-return exported callers only' };
 }

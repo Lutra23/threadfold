@@ -14,7 +14,7 @@ const string = { type: 'string', minLength: 1, maxLength: 64 };
 const valid = t => typeof t === 'string' && t.trim() && t.length <= 64;
 const schema = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
-function query(files, terms, symbol, view = 'full') {
+export function query(files, terms, symbol, view = 'full') {
   if (!['full','missing'].includes(view)) throw Error('INVALID');
   if (view === 'missing') {
     if (!valid(symbol) || terms !== undefined) throw Error('INVALID');
@@ -23,7 +23,7 @@ function query(files, terms, symbol, view = 'full') {
       const candidates = [], unknown = [];
       for (const {file,line,supplied} of calls) {
         if (!definition.destructured || !supplied) { unknown.push({file,line}); continue; }
-        const missing = definition.destructured.filter(k => !supplied.includes(k));
+        const missing = definition.destructured.filter(k => !supplied.includes(k) && !definition.defaults?.includes(k));
         if (missing.length) candidates.push({file,line,missing,supplied});
       }
       return {definition, total: calls.length, skipped, candidates, unknown};
