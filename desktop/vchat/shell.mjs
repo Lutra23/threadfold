@@ -40,22 +40,30 @@ export function mountShell({ agents, topics }, directory) {
   const status = get('status');
   const log = get('chatMessages');
   const model = get('modelAccess');
+  const tool = get('toolAccess');
+  tool.addEventListener('click', () => updateModel(tool.dataset.on === 'true' ? 'denyTool' : 'allowTool'), { signal });
   let scope, epoch = 0, online = false;
   function selectModel(next) {
     epoch++;
     scope = next;
+    tool.hidden = true;
     model.hidden = !next || !window.foldModel;
     model.disabled = true;
     model.textContent = '检查模型…';
   }
   async function updateModel(op) {
     const token = ++epoch;
+    tool.disabled = true;
     model.disabled = true;
     let result;
     try { result = await window.foldModel[op](scope); } catch { /* show retry */ }
     if (signal.aborted || token !== epoch) return;
     const unknown = typeof result?.enabled !== 'boolean';
     online = result?.enabled === true;
+    tool.hidden = !online;
+    tool.disabled = false;
+    tool.dataset.on = String(!!result?.tools);
+    tool.textContent = result?.tools ? '撤销文件工具' : result?.error === 'NOTE_FAILED' ? '授权失败 · 重选 ≤64 KiB' : '授权文件工具';
     model.dataset.unknown = String(unknown);
     model.textContent = result?.error === 'NEW_TOPIC_REQUIRED' ? '请新建空话题联网' :
       unknown ? '重查模型状态' : online ? '联网 · 撤权' : '离线 · 模型设置';

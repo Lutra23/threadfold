@@ -6,20 +6,33 @@ exports.installModelWindow = function ({ win, url, topics, grants, store, access
   const { BrowserWindow, ipcMain } = require('electron');
   const page = pathToFileURL(join(__dirname, 'model.html')).href;
   const script = new URL('model-form.js', page).href;
-  let active;
+  let active, picking;
   function trusted(event, owner, target) {
     return owner && !owner.isDestroyed() && event.sender === owner.webContents &&
       event.senderFrame && event.senderFrame === event.sender.mainFrame && event.senderFrame.url === target;
   }
   function reset() {
+    picking?.controller.abort();
     access.clear();
     active?.child.destroy();
   }
   ipcMain.handle('fold:model', async (event, op, scope) => {
     if (!trusted(event, win, url) || typeof scope !== 'string' || !topics.has(scope)) return { error: 'FORBIDDEN' };
     if (op === 'revoke') access.revoke(scope);
-    else if (op === 'open') {
-      if (active) return { error: 'BUSY' };
+    else if (op === 'allowTool') {
+      if (picking || active) return { error: 'BUSY' };
+      const controller = new AbortController();
+      picking = { scope, controller };
+      try {
+        const { approveNote } = await import('./note-tool.mjs');
+        if (trusted(event, win, url)) await approveNote(win, require('electron').dialog, scope, grants, controller.signal);
+      } catch { return { enabled: grants.enabled(scope), error: 'NOTE_FAILED' }; }
+      finally { picking = undefined; }
+    } else if (op === 'denyTool') {
+      if (picking?.scope === scope) picking.controller.abort();
+      if (grants.enabled(scope)) grants.setSource(scope, grants.identity(scope), 'tools', null);
+    } else if (op === 'open') {
+      if (active || picking) return { error: 'BUSY' };
       if (grants.enabled(scope) || topics.get(scope).snapshot().turns.length) return { error: 'NEW_TOPIC_REQUIRED' };
       try {
         const child = new BrowserWindow({ parent: win, modal: true, show: false, width: 520, height: 620,
@@ -49,7 +62,7 @@ exports.installModelWindow = function ({ win, url, topics, grants, store, access
         return { error: 'UNAVAILABLE' };
       }
     } else if (op !== 'status') return { error: 'INVALID' };
-    return { enabled: grants.enabled(scope) };
+    return { enabled: grants.enabled(scope), tools: grants.hasSource(scope, 'tools') };
   });
   ipcMain.handle('fold:model-settings', async (event, op, config, key) => {
     const ticket = active;

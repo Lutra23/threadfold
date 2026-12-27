@@ -11,8 +11,14 @@ const requests = [];
 const server = require('node:http').createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
-  requests.push([req.headers.authorization, JSON.parse(body).messages.at(-1).content]);
+  const {messages, tools} = JSON.parse(body);
+  const last = messages.at(-1);
+  requests.push([req.headers.authorization, last.content, last.role, last.tool_call_id, (tools || []).map(t => t.function.name)]);
   res.writeHead(200, {'Content-Type':'text/event-stream'});
+  if (last.content === 'hello') {
+    const delta = {role:'assistant', tool_calls:[{index:0,id:'call_note',type:'function',function:{name:'read_note',arguments:'{}'}}]};
+    return res.end(`data: ${JSON.stringify({choices:[{index:0,delta,finish_reason:'tool_calls'}]})}\n\ndata: [DONE]\n\n`);
+  }
   res.end('data: {"choices":[{"index":0,"delta":{"content":"REMOTE_OK"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
 });
 async function wait(check, label) {
@@ -48,6 +54,14 @@ async function run(root) {
   assert.equal(requests.length, 0);
   await submit();
   await state('联网');
+  const path = require('node:path').join(root, 'fixture.md');
+  const write = text => require('node:fs/promises').writeFile(path,text);
+  await write('SNAPSHOT_ONLY');
+  dialog.showOpenDialog = async () => ({canceled:false,filePaths:[path]});
+  dialog.showMessageBox = async () => ({response:1});
+  await js('toolAccess.click()');
+  await wait(() => js(`toolAccess.dataset.on === 'true'`), 'tool approval');
+  await write('CHANGED');
   await js(`messageInput.value='hello'; messageInput.dispatchEvent(new Event('input',{bubbles:true})); sendMessageBtn.click()`);
   await wait(() => js(`chatMessages.innerText.includes('REMOTE_OK') && !modelAccess.disabled`), 'reply');
   await js('modelAccess.click()');
@@ -56,7 +70,7 @@ async function run(root) {
   win = await openWindow(root);
   await state('离线');
   await close();
-  assert.deepEqual(requests, [['Bearer test-only','hello']]);
+  assert.deepEqual(requests, [['Bearer test-only','hello','user',undefined,['read_note']],['Bearer test-only','SNAPSHOT_ONLY','tool','call_note',['read_note']]]);
   console.log('PASS settings cancel, approve, POST, revoke, reopen');
 }
 setTimeout(() => app.exit(1), 40000).unref();

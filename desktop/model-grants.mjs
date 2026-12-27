@@ -63,6 +63,8 @@ export function modelGrants() {
     return grant.execute({ ...input, signal });
   }
   return Object.freeze({ enable, revoke, clear, executeForTopic, setSource,
+    endpoint: scope => grants.get(scope)?.profile.config.baseUrl,
+    hasSource: (scope, kind) => grants.get(scope)?.sources.has(kind) ?? false,
     identity: scope => grants.get(scope)?.controller.signal,
     enabled: scope => grants.has(scope) });
 }

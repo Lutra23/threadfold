@@ -1,6 +1,8 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('foldModel', {
+  allowTool: scope => ipcRenderer.invoke('fold:model', 'allowTool', scope),
+  denyTool: scope => ipcRenderer.invoke('fold:model', 'denyTool', scope),
   status: scope => ipcRenderer.invoke('fold:model', 'status', scope),
   open: scope => ipcRenderer.invoke('fold:model', 'open', scope),
   revoke: scope => ipcRenderer.invoke('fold:model', 'revoke', scope),
