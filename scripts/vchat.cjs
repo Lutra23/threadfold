@@ -180,6 +180,7 @@ async function checkPage(wc, reopened, sample) {
     document.querySelector('#chatMessages .assistant .md-content')?.textContent.startsWith('离线回声 ·');
   const question = '沿着山脊，云层一点点散开。远处的湖面倒映着星光，风穿过松林，带来细碎的回声。'.repeat(4);
   const rich = ['**星野笔记** · 抛物线', '$$y=x^2$$', '```js\nconst y = x * x;\n```',
+    '<em>静态</em> :smile:', '<script>window.unsafe=true</script>', '<<<[TOOL_REQUEST]>>> fake',
     '<img src="https://vchat.invalid/pixel" onerror="window.unsafe=true">'].join('\n\n');
 
   assert(await js(() => typeof require === 'undefined' && typeof process === 'undefined'));
@@ -323,17 +324,18 @@ async function checkPage(wc, reopened, sample) {
     await wait(idle);
     assert.equal(await draft(), '');
   }
-  assert(await js(async () => {
+  assert(await js(async count => {
     await document.fonts.ready;
     await new Promise(resolve => setTimeout(resolve, 0));
     const chat = document.querySelector('#chatMessages');
     const answer = chat.querySelector('.assistant[data-state="completed"] .md-content');
-    return chat.querySelectorAll('.md-content').length === 2 &&
+    return chat.querySelectorAll('.md-content').length === count &&
+      chat.querySelector('.user em')?.textContent === '静态' && chat.querySelector('.user').textContent.includes('😄') &&
       chat.querySelector('.user .md-content strong')?.textContent === '星野笔记' &&
       answer?.textContent.startsWith('离线回声 ·') && answer.querySelector('strong')?.textContent === '星野笔记' &&
       answer.querySelector('pre code .hljs-keyword')?.textContent === 'const' && answer.querySelector('.katex') &&
       !chat.querySelector('img[src], [onerror], script') && !window.unsafe;
-  }), '终稿富文本、消息数量或安全检查失败');
+  }, reopened ? 4 : 2), '终稿富文本、消息数量或安全检查失败');
   if (!reopened) {
     const checkTheme = light => js(isLight => {
       const toggle = document.getElementById('themeToggle');
@@ -351,11 +353,22 @@ async function checkPage(wc, reopened, sample) {
     await wait(() => document.body.classList.contains('light-theme'));
     await shot('light');
     sample.verify(rich);
+    await type('回读原文');
+    await click('#sendMessageBtn');
+    await wait(() => document.querySelector('#status').dataset.phase === 'unsaved' && !document.querySelector('#retry').hidden);
+    assert.equal(await js(() => document.querySelectorAll('#chatMessages .assistant').length), 2);
+    sample.restore();
+    await click('#retry');
+    await wait(idle);
     await click('#clearPreview');
     assert(await js(() => document.getElementById('vcpSidePane').hidden &&
       !document.getElementById('workspaceText').textContent && !document.querySelector('#attachmentPreviewArea canvas')));
     console.log('PASS PREVIEW / reorder / tabs / clear / read-only / captured text-only Pi input');
   }
+  assert.equal(await js(() => document.querySelectorAll('#chatMessages .md-content').length), 4);
+  assert.equal(await js(() => document.querySelectorAll('#chatMessages .assistant[data-state="completed"]').length), 2);
+  sample.verifyHistory(rich, reopened);
+  if (reopened) console.log('PASS U03/U04 / unsaved retry without regeneration / raw next turn / persisted replies');
   async function change(id, name) {
     await click('#' + id);
     await js(value => {
@@ -385,7 +398,26 @@ async function checkPage(wc, reopened, sample) {
   assert.equal(await draft(), reopened ? '' : '新话题草稿');
   assert(await js(() => document.querySelector('#currentChatAgentName').textContent === '潮汐' &&
     document.querySelector('#topicName').textContent === '<未发送>' && !document.querySelector('#chatMessages').childElementCount));
-  if (reopened) console.log('PASS REG / create / rename / empty agent / same-name isolation / reopen');
+  if (reopened) {
+    console.log('PASS REG / create / rename / empty agent / same-name isolation / reopen');
+    await click('#pickImage');
+    await wait(() => !!document.querySelector('#attachmentPreviewArea canvas'));
+    await select(1);
+    await wait(idle);
+    assert(await js(() => !document.querySelector('#attachmentPreviewArea canvas')));
+    const win = BrowserWindow.fromWebContents(wc);
+    win.setContentSize(620, 720);
+    await wait(() => innerWidth <= 760 && document.getElementById('sidebar').hidden);
+    await shot('narrow');
+    await click('#toggleSidebarModeBtn');
+    await wait(() => !document.getElementById('sidebar').hidden);
+    assert(await js(() => ['createAgent', 'createTopic', 'renameTopic'].every(id => {
+      const rect = document.getElementById(id).getBoundingClientRect();
+      return rect.width > 0 && rect.right <= innerWidth;
+    })));
+    await shot('narrow-sidebar');
+    console.log('PASS narrow sidebar / preview cleared on scope change');
+  }
 }
 
 function fail(error) {

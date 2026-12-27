@@ -14,7 +14,22 @@ async function fixture(root) {
   names.forEach((name, i) => fs.writeFileSync(join(dir, name), content[i], { flag: 'wx' }));
   const requests = [];
   let index = 0;
+  // The second agent's first topic is created in previewDirectory, under this temporary root only.
+  function historyPath() {
+    const dir = join(root, 'registry');
+    const index = JSON.parse(fs.readFileSync(join(dir, 'index.json'), 'utf8'));
+    const item = index.topics.find(t => t.agentId === index.agents[1].id);
+    assert.match(item.id, /^[0-9a-f-]{36}$/);
+    return join(dir, item.id, 'history.json');
+  }
+  let blocked;
   function execute(input) {
+    if (input.history.turns.at(-1).user === '回读原文') {
+      const path = historyPath();
+      assert.equal(JSON.parse(fs.readFileSync(path, 'utf8')).turns.at(-1).runId, input.runId);
+      fs.renameSync(path, path + '.hold');
+      blocked = path;
+    }
     return respond(input, prompt => {
       const { model, stream } = offlineProvider(prompt);
       return { model, stream(m, context, options) {
@@ -38,7 +53,24 @@ async function fixture(root) {
     assert.deepEqual(fs.readdirSync(dir).sort(), [...names].sort());
     names.forEach((name, i) => assert.deepEqual(fs.readFileSync(join(dir, name)), content[i]));
   }
-  return { execute, verify, pick: kind => kind === 'workspace' ? dir : join(dir, names[index++ % 2]) };
+  function restore() {
+    assert(blocked && !fs.existsSync(blocked));
+    fs.renameSync(blocked + '.hold', blocked);
+    blocked = undefined;
+  }
+  function verifyHistory(expected, reopened) {
+    const { turns } = JSON.parse(fs.readFileSync(historyPath(), 'utf8'));
+    assert.deepEqual(turns.map(t => t.user), [expected, '回读原文']);
+    assert(turns.every(t => t.status === 'completed'));
+    if (reopened) return assert.equal(requests.length, 0);
+    const { messages, tools } = requests.at(-1);
+    assert(!tools?.length && !JSON.stringify(requests).includes('private-'));
+    const read = m => typeof m.content === 'string' ? m.content : m.content.map(p => p.text).join('');
+    assert.deepEqual(messages.filter(m => m.role === 'user').map(read), [expected, '回读原文']);
+    assert.deepEqual(messages.filter(m => m.role === 'assistant').map(read), [turns[0].assistant]);
+    assert.equal(requests.filter(r => r.messages.some(m => m.role === 'user' && read(m) === '回读原文')).length, 1);
+  }
+  return { execute, verify, restore, verifyHistory, pick: kind => kind === 'workspace' ? dir : join(dir, names[index++ % 2]) };
 }
 
 async function exercise({ click, wait, js }) {
