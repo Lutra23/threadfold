@@ -4,7 +4,9 @@
   "private": true,
   "type": "commonjs",
   "main": "index.cjs",
-  "engines": { "node": ">=22.19.0" },
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "scripts": {
     "start": "electron .",
     "shell:test": "electron scripts/shell.cjs",
@@ -17,5 +19,8 @@
     "@earendil-works/pi-ai": "1.12.0",
     "@earendil-works/pi-schema": "1.12.0"
   },
-  "devDependencies": { "electron": "44.9.3" }
+  "devDependencies": {
+    "acorn": "8.15.0",
+    "electron": "44.9.3"
+  }
 }

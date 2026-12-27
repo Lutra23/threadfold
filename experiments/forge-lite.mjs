@@ -1,13 +1,15 @@
+import { links } from './forge-links.mjs';
 import { bindReaders } from '../runtime/run-tools.mjs';
 import { pathToFileURL } from 'node:url';
 
 // Synthetic snapshot only. Never evaluate source or resolve host paths.
 const files = new Map([
   ['total.js', 'export function total({ price, count }) {\n  return price * count;\n}'],
-  ['cart.js', "import { total } from './total.js';\nexport function checkout(item) {\n  return total({ price: item.price, quantity: item.count });\n}"],
+  ['cart.js', "import { total as compute } from './total.js';\nexport function checkout(item) {\n  return compute({ price: item.price, quantity: item.count });\n}"],
+  ['other.js', 'export function total(n) { return n; }'],
   ['example.js', "import { checkout } from './cart.js';\nconsole.log(checkout({ price: 12, count: 2 })); // expected 24"]
 ]);
-const manual = 'Use forge_query with 1–4 literal terms to compare matching lines across files. Shared matches appear once. Check caller keys against destructured parameters. Text matches are not proven call sites.';
+const manual = 'Use forge_query with 1–4 literal terms to compare matching lines across files. Shared matches appear once. Check caller keys against destructured parameters. Text matches are not proven call sites. Use forge_links(path, name) on the defining module to compare destructured keys and direct imported call arguments.';
 const string = { type: 'string', minLength: 1, maxLength: 64 };
 const valid = t => typeof t === 'string' && t.trim() && t.length <= 64;
 const schema = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
@@ -54,6 +56,7 @@ export function openDemo(topic) {
     reader('forge_files', 'List synthetic project files.', {}, () => ({ status: 'OK', files: [...files.keys()] })),
     reader('forge_read', 'Read one snapshot file.', { path: string }, ({path}) => files.has(path) ? { status: 'OK', source: files.get(path) } : { status: 'NOT_AVAILABLE' }),
     reader('forge_search', 'Find literal text.', { text: string }, ({text}) => query([text])),
+    reader('forge_links', 'Compare an exported function and direct named import callers, including aliases.', { path: string, name: string }, ({path,name}) => links(files,path,name)),
     reader('forge_query', 'Union and deduplicate literal matches with source locations.', { terms: { type: 'array', minItems: 1, maxItems: 4, items: string } }, ({terms}) => query(terms)),
     reader('ability_read', 'Read the Forge investigation guide.', { name: { type: 'string', enum: ['forge'] } }, ({name}) => {
       if (name !== 'forge') throw Error('INVALID');
@@ -66,9 +69,9 @@ export function openDemo(topic) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const demo = openDemo('demo');
   const tools = bindReaders(demo.readers, { config: {baseUrl:'http://127.0.0.1'}, authorize() {} });
-  for (const [name,args] of [['forge_search',{text:'total('}],['ability_read',{name:'forge'}],['forge_query',{terms:['total','price','count']}]]) {
+  for (const [name,args] of [['forge_search',{text:'total('}],['ability_read',{name:'forge'}],['forge_query',{terms:['total','price','count']}],['forge_links',{path:'total.js',name:'total'}]]) {
     const result = await tools.find(t => t.name === name).execute(name,args,new AbortController().signal);
-    console.log(name, JSON.parse(result.content[0].text));
+    console.log(name, result.content[0].text);
   }
   demo.revoke();
   console.log(demo.state());

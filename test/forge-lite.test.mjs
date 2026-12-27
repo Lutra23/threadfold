@@ -104,3 +104,14 @@ test('forge-lite rejects reader.read after revoke', async () => {
     );
   }
 });
+
+test('alias links retain supplied keys and exclude a different total export', async () => {
+  const demo = openDemo('links');
+  const tool = demo.readers.find(r => r.name === 'forge_links');
+  const lookup = async path => JSON.parse(await tool.read({path, name:'total'}, AbortSignal.timeout(1000)));
+  const row = await lookup('total.js');
+  assert.deepEqual(row.definition.destructured, ['price','count']);
+  assert.deepEqual(row.calls, [{file:'cart.js',line:3,caller:'checkout',alias:'compute',supplied:['price','quantity']}]);
+  assert.deepEqual((await lookup('other.js')).calls, []);
+  assert.equal((await lookup('../total.js')).status, 'NOT_AVAILABLE');
+});
