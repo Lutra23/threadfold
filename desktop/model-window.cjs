@@ -18,19 +18,21 @@ exports.installModelWindow = function ({ win, url, topics, grants, store, access
   }
   ipcMain.handle('fold:model', async (event, op, scope) => {
     if (!trusted(event, win, url) || typeof scope !== 'string' || !topics.has(scope)) return { error: 'FORBIDDEN' };
+    const kind = op === 'allowMemory' || op === 'denyMemory' ? 'memory' : 'tools';
+    let error;
     if (op === 'revoke') access.revoke(scope);
-    else if (op === 'allowTool') {
+    else if (op === 'allowTool' || op === 'allowMemory') {
       if (picking || active) return { error: 'BUSY' };
       const controller = new AbortController();
-      picking = { scope, controller };
+      picking = { scope, controller, kind };
       try {
         const { approveNote } = await import('./note-tool.mjs');
-        if (trusted(event, win, url)) await approveNote(win, require('electron').dialog, scope, grants, controller.signal);
-      } catch { return { enabled: grants.enabled(scope), error: 'NOTE_FAILED' }; }
+        if (trusted(event, win, url)) await approveNote(win, require('electron').dialog, scope, grants, controller.signal, kind);
+      } catch { error = kind === 'memory' ? 'MEMORY_FAILED' : 'NOTE_FAILED'; }
       finally { picking = undefined; }
-    } else if (op === 'denyTool') {
-      if (picking?.scope === scope) picking.controller.abort();
-      if (grants.enabled(scope)) grants.setSource(scope, grants.identity(scope), 'tools', null);
+    } else if (op === 'denyTool' || op === 'denyMemory') {
+      if (picking?.scope === scope && picking.kind === kind) picking.controller.abort();
+      if (grants.enabled(scope)) grants.setSource(scope, grants.identity(scope), kind, null);
     } else if (op === 'open') {
       if (active || picking) return { error: 'BUSY' };
       if (grants.enabled(scope) || topics.get(scope).snapshot().turns.length) return { error: 'NEW_TOPIC_REQUIRED' };
@@ -62,7 +64,7 @@ exports.installModelWindow = function ({ win, url, topics, grants, store, access
         return { error: 'UNAVAILABLE' };
       }
     } else if (op !== 'status') return { error: 'INVALID' };
-    return { enabled: grants.enabled(scope), tools: grants.hasSource(scope, 'tools') };
+    return { enabled: grants.enabled(scope), tools: grants.hasSource(scope, 'tools'), memory: grants.memoryStatus(scope), error };
   });
   ipcMain.handle('fold:model-settings', async (event, op, config, key) => {
     const ticket = active;

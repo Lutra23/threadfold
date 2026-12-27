@@ -40,12 +40,16 @@ export function mountShell({ agents, topics }, directory) {
   const status = get('status');
   const log = get('chatMessages');
   const model = get('modelAccess');
+  const memory = get('memoryAccess');
+  memory.addEventListener('click', () => updateModel(memory.dataset.on === 'true' ? 'denyMemory' : 'allowMemory'), { signal });
   const tool = get('toolAccess');
   tool.addEventListener('click', () => updateModel(tool.dataset.on === 'true' ? 'denyTool' : 'allowTool'), { signal });
   let scope, epoch = 0, online = false;
   function selectModel(next) {
     epoch++;
     scope = next;
+    memory.hidden = true;
+    memory.title = '';
     tool.hidden = true;
     model.hidden = !next || !window.foldModel;
     model.disabled = true;
@@ -53,6 +57,7 @@ export function mountShell({ agents, topics }, directory) {
   }
   async function updateModel(op) {
     const token = ++epoch;
+    memory.disabled = true;
     tool.disabled = true;
     model.disabled = true;
     let result;
@@ -60,6 +65,15 @@ export function mountShell({ agents, topics }, directory) {
     if (signal.aborted || token !== epoch) return;
     const unknown = typeof result?.enabled !== 'boolean';
     online = result?.enabled === true;
+    memory.hidden = !online;
+    memory.disabled = false;
+    const source = result?.memory;
+    memory.dataset.on = String(!!source);
+    const hits = source?.lines;
+    memory.textContent = source ? '撤销记忆' + (hits ? ' · ' + hits.length + ' 行' : '') :
+      result?.error === 'MEMORY_FAILED' ? '重选记忆 ≤64 KiB' : '授权关键词记忆';
+    memory.title = source ? source.name + ' · ' + (hits === null ? '尚未检索' : hits.length ? '最近匹配行：' + hits.join('、') : '最近未命中') : '本地关键词匹配，每轮自动发送最多 3 行';
+    memory.setAttribute('aria-label', memory.textContent + ' · ' + memory.title);
     tool.hidden = !online;
     tool.disabled = false;
     tool.dataset.on = String(!!result?.tools);

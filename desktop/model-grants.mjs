@@ -63,6 +63,7 @@ export function modelGrants() {
     return grant.execute({ ...input, signal });
   }
   return Object.freeze({ enable, revoke, clear, executeForTopic, setSource,
+    memoryStatus: scope => grants.get(scope)?.sources.get('memory')?.value.status?.() ?? null,
     endpoint: scope => grants.get(scope)?.profile.config.baseUrl,
     hasSource: (scope, kind) => grants.get(scope)?.sources.has(kind) ?? false,
     identity: scope => grants.get(scope)?.controller.signal,

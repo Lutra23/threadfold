@@ -88,12 +88,18 @@ async function run(root) {
     await toolState('撤销');
     assert.equal(openCalls, 1);
     assert.equal(toolConfirmations, 1);
+    await writeFile(notePath, 'PRIVATE_MISS\nhello MATCH_OK', 'utf8');
+    await js('memoryAccess.click()');
+    await wait(() => js("memoryAccess.dataset.on === 'true'"), 'memory grant');
     await writeFile(notePath, 'CHANGED_AFTER_APPROVAL', 'utf8');
     await js(`messageInput.value='hello'; messageInput.dispatchEvent(new Event('input',{bubbles:true})); sendMessageBtn.click()`);
     await wait(() => {
       if (serverError) throw serverError;
       return js(`chatMessages.innerText.includes('REMOTE_OK') && !modelAccess.disabled`);
     }, 'reply');
+    await wait(() => js("memoryAccess.title.includes('最近匹配行：2')"), 'memory lines');
+    await js('memoryAccess.click()');
+    await wait(() => js("memoryAccess.dataset.on === 'false' && !memoryAccess.title.includes('note.txt')"), 'memory revoke');
     await toolState('撤销');
     await js('toolAccess.click()');
     await toolState('授权');
@@ -106,7 +112,9 @@ async function run(root) {
     assert.equal(serverError, null);
     assert.equal(requests.length, 2);
     assert.equal(requests[0][0], 'Bearer test-only');
-    assert.equal(requests[0][1].messages.at(-1).content, 'hello');
+    const sent = requests[0][1].messages.at(-1).content;
+    assert.match(sent, /^hello[\s\S]*MATCH_OK/);
+    assert.doesNotMatch(JSON.stringify(requests), /PRIVATE_MISS|CHANGED_AFTER_APPROVAL/);
     assert.ok(requests[0][1].tools?.some(t => t.function?.name === 'read_note'));
     assert.equal(requests[1][0], 'Bearer test-only');
     console.log('PASS settings cancel, approve, tool grant, read_note, revoke, reopen');
