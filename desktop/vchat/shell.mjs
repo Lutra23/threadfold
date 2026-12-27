@@ -1,5 +1,6 @@
 // VCPChat list/theme wiring adapted for Threadfold; see SOURCES.md.
 import { mountEditor } from './sidebar/editor.mjs';
+import { mountPreview } from './workspace/preview.mjs';
 import { mountGlass } from './glass.mjs';
 import { mountMotion } from './motion.mjs';
 import { createSend } from './composer/send.mjs';
@@ -25,6 +26,8 @@ function listButton(list, kind, name) {
 export function mountShell({ agents, topics }, directory) {
   const events = new AbortController();
   const { signal } = events;
+  const preview = window.localPreview && mountPreview(window.localPreview, signal);
+  get('previewTools').hidden = !preview;
   const input = get('messageInput');
   const submit = get('sendMessageBtn');
   const stop = get('stop');
@@ -109,6 +112,7 @@ export function mountShell({ agents, topics }, directory) {
     get('renameTopic').disabled = !directory;
     input.disabled = false;
     selected.set(item.agentId, item.scope);
+    preview?.(item.scope);
     sender.select(item.scope);
   }
   function addTopic(item) {
@@ -134,6 +138,7 @@ export function mountShell({ agents, topics }, directory) {
     if (!group.length) {
       get('renameTopic').disabled = input.disabled = true;
       get('topicName').textContent = '尚无话题';
+      preview?.(null);
       sender.select(null);
       return;
     }

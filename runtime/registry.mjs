@@ -35,7 +35,7 @@ const fields = new Map([
 ]);
 
 // One owner per trusted data root. Never repair an existing directory by reseeding it.
-export async function openRegistry(root, notify = () => {}) {
+export async function openRegistry(root, notify = () => {}, execute) {
   const dir = join(root, 'registry');
   const path = join(dir, 'index.json');
   await fs.mkdir(root, { recursive: true, mode: 0o700 });
@@ -118,7 +118,7 @@ export async function openRegistry(root, notify = () => {}) {
         throw new Error('INVALID_ROOT');
       }
       const history = await openHistory(folder);
-      return createSession(history, event => notify(scope, event));
+      return createSession(history, event => notify(scope, event), execute);
     })();
     sessions.set(scope, pending);
     pending.catch(() => sessions.delete(scope));

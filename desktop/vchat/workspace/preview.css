@@ -1,0 +1,112 @@
+/* VCPChat side pane adaptation, see SOURCES.md. */
+.preview-tools, .side-pane-tab-bar, .side-pane-tabs, .attachment-preview-area {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.preview-tools {
+  flex-wrap: wrap;
+  color: var(--secondary-text);
+}
+
+.preview-tools button, .side-pane-tab-bar button, .workspace-files button, .attachment-preview-area button {
+  font-size: var(--small);
+  padding: var(--s1) var(--s2);
+}
+
+.preview-status {
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+
+.attachment-preview-area {
+  overflow: auto;
+  min-width: 0;
+  max-height: 23vh;
+}
+
+.attachment-preview-area figure {
+  margin: 0;
+  flex: none;
+  text-align: center;
+  width: 8rem;
+  background: var(--panel);
+  border-radius: var(--corner);
+}
+
+.attachment-preview-area canvas {
+  width: 100%;
+  height: clamp(32px, 8vh, 76px);
+  object-fit: contain;
+  display: block;
+}
+
+.attachment-preview-area figcaption, .vcp-side-pane button, .workspace-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--small);
+}
+
+.vcp-side-pane {
+  min-width: 0;
+  flex: 0 0 min(34vw, 28rem);
+  display: flex;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--border-color);
+  background: var(--primary-bg);
+  padding: var(--s3);
+  gap: var(--s2);
+}
+
+.workspace-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 30vh;
+  overflow: auto;
+}
+
+.workspace-files button {
+  text-align: left;
+}
+
+.side-pane-tabs {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.vcp-side-pane .side-pane-tabs button {
+  flex: none;
+  max-width: 10rem;
+}
+
+.workspace-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--label);
+  user-select: text;
+}
+
+.vcp-side-pane [hidden],  .vcp-side-pane[hidden],  .attachment-preview-area:empty {
+  display: none;
+}
+
+.preview-tools button:hover, .vcp-side-pane button:hover, .vcp-side-pane [aria-selected="true"], .attachment-preview-area button:hover {
+  background: var(--accent-bg);
+  color: var(--highlight-text);
+}
+
+@media (width <= 900px) {
+  .vcp-side-pane {
+    position: absolute;
+    z-index: 3;
+    inset: 0 0 0 auto;
+    width: min(90vw, 26rem);
+    box-shadow: var(--shadow);
+  }
+}

@@ -33,7 +33,7 @@ if (!process.versions.electron) {
   return;
 }
 
-const { app, BrowserWindow, ipcMain, session } = require('electron');
+const { app, BrowserWindow, ipcMain, session, dialog } = require('electron');
 const { bridge } = require('../runtime/ipc.cjs');
 
 const checking = app.commandLine.hasSwitch('check');
@@ -88,18 +88,27 @@ function offlineSession() {
 
 async function open(root, isolated, reopened) {
   const { openRegistry } = await import('../runtime/registry.mjs');
-  const registry = await openRegistry(root, (scope, event) => link.notify(scope, event));
+  const { createPreview } = await import('../runtime/preview.mjs');
+  const sample = checking ? await require('./check-preview.cjs').fixture(root) : null;
+  const registry = await openRegistry(root, (scope, event) => link.notify(scope, event), sample?.execute);
   const win = new BrowserWindow({
     width: 1100, height: 760, show: false,
     webPreferences: {
       session: isolated, preload: join(__dirname, '../desktop/preload.cjs'),
-      additionalArguments: ['--threadfold-registry'],
+      additionalArguments: ['--threadfold-registry', '--threadfold-preview'],
       sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, webviewTag: false
     }
   });
   win.setMenu(null);
   const wc = win.webContents;
-  const link = bridge(ipcMain, wc, pageURL, registry);
+  const preview = createPreview(sample?.pick ?? (async kind => {
+    const options = kind === 'workspace'
+      ? { title: '预览本地工作区 · 顶层文本只读', properties: ['openDirectory'] }
+      : { title: '仅预览，不发送', properties: ['openFile'], filters: [{ name: 'PNG', extensions: ['png'] }] };
+    const result = await dialog.showOpenDialog(win, options);
+    if (!result.canceled) return result.filePaths[0];
+  }));
+  const link = bridge(ipcMain, wc, pageURL, registry, preview);
   win.once('closed', link.dispose);
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-navigate', event => event.preventDefault());
@@ -122,7 +131,7 @@ async function open(root, isolated, reopened) {
       return true;
     })`);
     if (!checking || shots) win.show();
-    if (checking) await checkPage(wc, reopened);
+    if (checking) await checkPage(wc, reopened, sample);
     else await once(win, 'closed');
   } finally {
     if (!win.isDestroyed()) win.destroy();
@@ -130,7 +139,7 @@ async function open(root, isolated, reopened) {
   }
 }
 
-async function checkPage(wc, reopened) {
+async function checkPage(wc, reopened, sample) {
   // 只传入固定的页面操作及 JSON 数据，不把测试能力挂到 window 上。
   const js = (fn, ...args) => wc.executeJavaScript(`(${fn})(...${JSON.stringify(args)})`);
   async function wait(condition) {
@@ -290,6 +299,7 @@ async function checkPage(wc, reopened) {
   await select(1);
   await wait(idle);
   assert.equal(await draft(), reopened ? '' : rich);
+  if (!reopened) await require('./check-preview.cjs').exercise({ click, wait, js });
   if (!reopened) {
     await js(() => {
       const input = document.getElementById('messageInput');
@@ -340,6 +350,11 @@ async function checkPage(wc, reopened) {
     await click('#themeToggle');
     await wait(() => document.body.classList.contains('light-theme'));
     await shot('light');
+    sample.verify(rich);
+    await click('#clearPreview');
+    assert(await js(() => document.getElementById('vcpSidePane').hidden &&
+      !document.getElementById('workspaceText').textContent && !document.querySelector('#attachmentPreviewArea canvas')));
+    console.log('PASS PREVIEW / reorder / tabs / clear / read-only / captured text-only Pi input');
   }
   async function change(id, name) {
     await click('#' + id);

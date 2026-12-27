@@ -2,10 +2,10 @@ import { runAgentLoop } from '@earendil-works/pi-agent-core';
 import { project } from './context.mjs';
 import { offlineProvider } from './provider.mjs';
 
-export async function respond({ history, runId, signal, delta }) {
+export async function respond({ history, runId, signal, delta }, provider = offlineProvider) {
   signal.throwIfAborted();
   const { messages, prompt } = project(history, runId);
-  const { model, stream } = offlineProvider(prompt);
+  const { model, stream } = provider(prompt);
   const result = await runAgentLoop([prompt], { messages, tools: [] }, {
     model, convertToLlm: items => items,
   }, event => {
