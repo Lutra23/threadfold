@@ -35,18 +35,38 @@ if (!process.versions.electron) {
 
 const { app, BrowserWindow, ipcMain, session } = require('electron');
 const { bridge } = require('../runtime/ipc.cjs');
-const { randomUUID } = require('node:crypto');
+
 const checking = app.commandLine.hasSwitch('check');
 const shots = app.commandLine.getSwitchValue('shots');
 const page = join(__dirname, '../desktop/vchat/main.html');
 const pageURL = pathToFileURL(page).href;
 const base = new URL('.', pageURL).href;
-const agents = [{ id: 'qinglan', name: '青岚' }, { id: 'xingye', name: '星野' }];
-const topics = [
-  { id: 'one', agentId: 'qinglan', name: '随想录', scope: randomUUID() },
-  { id: 'two', agentId: 'qinglan', name: '创作手记', scope: randomUUID() },
-  { id: 'three', agentId: 'xingye', name: '随想录', scope: randomUUID() }
-];
+// Run in the preview renderer, through the same restricted API as the sidebar.
+async function previewDirectory(api, reopened) {
+  if (!reopened) {
+    const add = async promise => {
+      const result = await promise;
+      if (!result?.id) throw new Error(result?.error ?? 'missing directory entry');
+      return result;
+    };
+    const first = await add(api.createAgent('青岚'));
+    const second = await add(api.createAgent('星野'));
+    await add(api.createTopic(first.id, '随想录'));
+    const draft = await add(api.createTopic(first.id, '草稿'));
+    await add(api.createTopic(second.id, '随想录'));
+    if ((await api.renameTopic(second.id, draft.id, '错误归属')).error !== 'FORBIDDEN') {
+      throw new Error('跨角色改名未拒绝');
+    }
+    const renamed = await add(api.renameTopic(first.id, draft.id, '创作手记'));
+    if (renamed.scope !== draft.scope) throw new Error('改名改变话题身份');
+  }
+  const list = await api.list();
+  if (list.agents.length !== 2 || list.topics.length !== 3 || list.topics[1].name !== '创作手记' ||
+      list.topics[0].name !== list.topics[2].name || list.topics[0].scope === list.topics[2].scope) {
+    throw new Error('目录数据不一致');
+  }
+  return list;
+}
 
 app.enableSandbox();
 app.commandLine.appendSwitch('disable-background-networking');
@@ -67,23 +87,19 @@ function offlineSession() {
 }
 
 async function open(root, isolated, reopened) {
-  const { openHistory } = await import('../runtime/history.mjs');
-  const { createSession } = await import('../runtime/session.mjs');
-  const sessions = new Map();
-  for (const { id, scope } of topics) {
-    const history = await openHistory(join(root, id));
-    sessions.set(scope, createSession(history, event => link.notify(scope, event)));
-  }
+  const { openRegistry } = await import('../runtime/registry.mjs');
+  const registry = await openRegistry(root, (scope, event) => link.notify(scope, event));
   const win = new BrowserWindow({
     width: 1100, height: 760, show: false,
     webPreferences: {
       session: isolated, preload: join(__dirname, '../desktop/preload.cjs'),
+      additionalArguments: ['--threadfold-registry'],
       sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, webviewTag: false
     }
   });
   win.setMenu(null);
   const wc = win.webContents;
-  const link = bridge(ipcMain, wc, pageURL, sessions);
+  const link = bridge(ipcMain, wc, pageURL, registry);
   win.once('closed', link.dispose);
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-navigate', event => event.preventDefault());
@@ -100,8 +116,9 @@ async function open(root, isolated, reopened) {
       addEventListener('error', e => console.error(e.message || '资源加载失败'), true);
       addEventListener('securitypolicyviolation', e => console.error(e.violatedDirective, e.blockedURI));
     `);
-    await wc.executeJavaScript(`import('./shell.mjs').then(m => {
-      m.mountShell(${JSON.stringify({ agents, topics })});
+    await wc.executeJavaScript(`import('./shell.mjs').then(async m => {
+      const list = await (${previewDirectory})(window.directory, ${reopened});
+      m.mountShell(list);
       return true;
     })`);
     if (!checking || shots) win.show();
@@ -109,8 +126,7 @@ async function open(root, isolated, reopened) {
     else await once(win, 'closed');
   } finally {
     if (!win.isDestroyed()) win.destroy();
-    const saved = await Promise.all([...sessions.values()].map(s => s.close()));
-    assert(saved.every(Boolean), '会话未保存');
+    assert(await registry.close(), '会话未保存');
   }
 }
 
@@ -228,7 +244,7 @@ async function checkPage(wc, reopened) {
     await click('#agentList button', 0);
     await wait(idle);
     assert.equal(await draft(), '第二个话题');
-    assert.equal(await js(() => document.querySelector('#topicList [aria-current]')?.title), topics[1].name);
+    assert.equal(await js(() => document.querySelector('#topicList [aria-current]')?.title), '创作手记');
     await click('#topicList button', 0);
     await wait(idle);
     assert.equal(await draft(), '');

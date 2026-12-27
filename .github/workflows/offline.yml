@@ -20,3 +20,5 @@ jobs:
       - run: npm test
       - run: npm run probe
       - run: npm run smoke
+      - run: node scripts/render-check.cjs
+      - run: node scripts/vchat.cjs --check

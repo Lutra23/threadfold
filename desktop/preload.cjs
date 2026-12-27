@@ -12,3 +12,15 @@ contextBridge.exposeInMainWorld('fold', {
     return () => ipcRenderer.removeListener('fold:changed', listener);
   },
 });
+
+// Only the registry host installs the matching main-frame-checked handler.
+if (process.argv.includes('--threadfold-registry')) {
+  const call = (op, fields) => ipcRenderer.invoke('fold:directory', { v: 1, op, ...fields });
+  contextBridge.exposeInMainWorld('directory', {
+    list: () => call('list'),
+    createAgent: name => call('createAgent', { name }),
+    renameAgent: (agentId, name) => call('renameAgent', { agentId, name }),
+    createTopic: (agentId, name) => call('createTopic', { agentId, name }),
+    renameTopic: (agentId, topicId, name) => call('renameTopic', { agentId, topicId, name }),
+  });
+}
