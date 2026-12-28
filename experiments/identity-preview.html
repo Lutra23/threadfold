@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>折页 · 沿用已有角色</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:5vw 20px;background:#10212b;color:#edf8fc;font:16px/1.65 system-ui}small,p{color:#abc7d6}h1,h2{margin:0}h2{font-size:18px}main{display:grid;grid-template-columns:1fr 1fr;gap:16px}section{background:#193240;padding:20px;border:1px solid #345364;border-radius:16px}label{display:block;margin:12px 0}input{accent-color:#70ecd1}select,textarea,button,pre{font:inherit;color:inherit;background:#102631;border:1px solid #426576;padding:10px;border-radius:8px}textarea,select{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}button{cursor:pointer;color:#92efd7}button:disabled{opacity:.5}strong{color:#91efd7}@media(max-width:680px){main{grid-template-columns:1fr}}
+</style>
+<header><small>折页　/　离线交互提案　01</small><h1>沿用已有角色</h1><p>只用虚构样例。不会访问文件、调用服务或保存设置。刷新即重置。</p></header>
+<main><section><h2>01　选择共享资料</h2>
+<label>示例角色<select id="agent"><option>青岚</option><option>星野</option></select></label>
+<label><input id="inherit" type="checkbox" checked> 引用已有角色设定</label>
+<p id="core"></p>
+<label>仅在折页生效的补充<textarea id="local" rows="2" maxlength="300">当前环境是 Threadfold。</textarea></label>
+<details><summary>能力手册 · 查看如何复用</summary><p>作者说明（只读）：用关键词查找获准的日记。</p><label>个人心得草稿（不授予工具权限）<textarea id="tip" rows="2" maxlength="300">先核对日期，再判断近况。</textarea></label></details>
+</section><section><h2>02　这个话题可以用什么？</h2>
+<p id="book"></p>
+<label><input type="checkbox" id="auto"> 自动召回：把本轮原话交给记忆服务</label>
+<label><input type="checkbox" id="active"> 主动回忆：允许模型另拟检索词</label>
+<small>命中资料可能发给当前模型。切换角色或话题将清除本次模拟授权。仅主动模式为提案。</small>
+<p><button id="grant">模拟确认本话题授权</button> <button id="reset">换到新话题</button></p>
+<strong id="status" role="status"></strong></section></main>
+<section style="margin-top:16px"><h2>03　实际生效预览 · 模拟</h2><pre id="view"></pre>
+<details><summary>查看模型主动检索示例</summary><pre id="call"></pre></details>
+<small>本页只说明资料来源和发送条件，不代表真实出站包。未读取旧占位符，不继承密钥或执行权限。</small></section>
+<script>
+const el = id => document.getElementById(id);
+const profiles = [
+  {core:'你是青岚，喜欢在阳台种香草。',book:'温室札记',hit:'青瓷盆的薄荷长出两片新叶。',query:'薄荷近况'},
+  {core:'你是星野，喜欢记录夜空。',book:'观星日志',hit:'昨夜在山顶观测到了木星。',query:'山顶观测'}
+];
+let approved = false;
+function render() {
+  const profile = profiles[el('agent').selectedIndex];
+  const auto = approved && el('auto').checked;
+  const active = approved && el('active').checked;
+  el('core').textContent = profile.core;
+  el('book').textContent = '关联日记库：' + profile.book + '（只读）';
+  el('grant').disabled = !el('auto').checked && !el('active').checked;
+  el('grant').textContent = approved ? '撤销模拟授权' : '模拟确认本话题授权';
+  el('status').textContent = approved ? '仅本话题已授权' : '未授权 · 不检索';
+  el('view').textContent = [
+    '角色设定：' + (el('inherit').checked ? profile.core : '不引用'),
+    '环境补充：' + (el('local').value || '无'),
+    '自动召回：' + (auto ? '示例命中 → ' + profile.hit : '不发送原话'),
+    '主动回忆：' + (active ? '可按需装载，不自动调用' : '不可用'),
+    '手册：' + (active ? '按需读取作者说明及心得，不常驻角色卡' : '不装载')
+  ].join('\n');
+  el('call').textContent = active ? '装载后 → memory_search(' + JSON.stringify({query:profile.query}) + ')\n手册心得：' + el('tip').value : '未允许主动回忆，无调用。';
+}
+function reset() {
+  approved = false;
+  el('auto').checked = el('active').checked = false;
+  render();
+}
+el('agent').onchange = () => {
+  el('local').value = el('local').defaultValue;
+  el('tip').value = '';
+  reset();
+};
+el('reset').onclick = reset;
+el('grant').onclick = () => { if (approved) return reset(); approved = true; render(); };
+for (const id of ['active','auto']) el(id).onchange = () => { approved = false; render(); };
+for (const id of ['inherit','local','tip']) el(id).oninput = render;
+reset();
+</script></html>
